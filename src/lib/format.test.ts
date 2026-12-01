@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { formatCode, issuerInitial, sanitizeSecret } from "./format";
+import { formatBytes, formatCode, issuerInitial, sanitizeSecret } from "./format";
 
 describe("formatCode", () => {
   it("formats 6-digit code with middle space", () => {
@@ -38,5 +38,14 @@ describe("sanitizeSecret", () => {
 
   it("keeps already sanitized secret unchanged", () => {
     expect(sanitizeSecret("JBSWY3DPEHPK3PXP")).toBe("JBSWY3DPEHPK3PXP");
+  });
+});
+
+describe("formatBytes", () => {
+  it("formats download sizes", () => {
+    expect(formatBytes(0)).toBe("0 B");
+    expect(formatBytes(512)).toBe("512 B");
+    expect(formatBytes(1536)).toBe("1.5 KB");
+    expect(formatBytes(5 * 1024 * 1024)).toBe("5 MB");
   });
 });

@@ -3,6 +3,7 @@ pub mod import;
 pub mod state;
 pub mod totp;
 pub mod vault;
+pub mod window_state;
 
 use tauri::Manager;
 
@@ -35,6 +36,25 @@ pub fn run() {
         .manage(AppState {
             vault: Mutex::new(vault),
         })
+        .manage(window_state::WindowStateManager::default())
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                window_state::restore_window_state(&window);
+
+                let win_clone = window.clone();
+                window.on_window_event(move |event| match event {
+                    tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_) => {
+                        window_state::update_window_geometry(&win_clone, false);
+                    }
+                    tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
+                        window_state::update_window_geometry(&win_clone, true);
+                    }
+                    _ => {}
+                });
+            }
+
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             // Vault
             vault_export,
@@ -55,7 +75,16 @@ pub fn run() {
             account_import_uri,
             account_import_qr,
             account_move,
+            // Window
+            window_state::reset_window_state,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running LightAuth");
+        .build(tauri::generate_context!())
+        .expect("error while building Tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(window) = app.get_webview_window("main") {
+                    window_state::update_window_geometry(&window, true);
+                }
+            }
+        });
 }

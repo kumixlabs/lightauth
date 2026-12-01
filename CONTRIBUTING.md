@@ -38,9 +38,11 @@ Run all of these before committing:
 
 ```bash
 bun run lint         # biome check
-bun run types:check  # tsc --noEmit
+bun run types:check  # tsc -b
+bun test             # bun unit tests
 bun run build        # tsc -b && vite build
 cargo check          # in src-tauri/
+cargo test           # in src-tauri/
 ```
 
 ## Project Rules
@@ -57,7 +59,7 @@ Read [AGENTS.md](./AGENTS.md) for the full architecture notes. The non-negotiabl
 Follow [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```
-feat: add system tray support
+feat: add steam provider icons
 fix: clipboard auto-clear not triggering
 docs: update README keyboard shortcuts
 ```
@@ -66,9 +68,9 @@ docs: update README keyboard shortcuts
 
 Releases are automated via GitHub Actions (`.github/workflows/release.yml`):
 
-1. Bump version in **all three files** (kept in sync): `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`. Update `CHANGELOG.md`.
+1. Bump version in **all three files** (kept in sync — enforced by `src/lib/version-sync.test.ts`): `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`. Update `CHANGELOG.md`.
 2. Commit, tag `vX.Y.Z`, push. CI builds Windows (NSIS + portable), macOS (dmg x2), and Linux (AppImage + deb), signs updater artifacts, and publishes the GitHub Release.
-3. Users on older versions get the update via the built-in auto-updater.
+3. Users on older versions receive updates via the built-in updater (automatic background download with manual restart confirmation).
 
 ## Security
 

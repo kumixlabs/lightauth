@@ -30,21 +30,58 @@ describe("app-store", () => {
     expect(state.searchQuery).toBe("");
     expect(state.settings.theme).toBe("system");
     expect(state.settings.clipboardAutoClear).toBe(30);
-    expect(state.settings.autoUpdate).toBe(true);
+    expect(state.settings.locale).toBe("en");
   });
 
-  it("fills new setting keys from defaults when persisted state is older", async () => {
-    // Simulate a user upgrading from a version without `autoUpdate`
+  it("fills new setting keys from defaults and drops invalid values when persisted state is older", async () => {
+    // Unknown theme/locale must fall back to defaults (current state before
+    // first hydration) instead of crashing IntlProvider
     storage["lightauth-store"] = JSON.stringify({
-      state: { activeWorkspaceId: null, settings: { theme: "dark", clipboardAutoClear: 15 } },
+      state: { activeWorkspaceId: null, settings: { theme: "solarized", locale: "fr" } },
+      version: 0,
+    });
+    await useStore.persist.rehydrate();
+    expect(useStore.getState().settings).toEqual({
+      theme: "system",
+      locale: "en",
+      clipboardAutoClear: 30,
+    });
+
+    // Simulate a user upgrading from a version without `locale` (with a
+    // since-removed key): valid values survive, missing keys get defaults
+    storage["lightauth-store"] = JSON.stringify({
+      state: {
+        activeWorkspaceId: null,
+        settings: { theme: "dark", clipboardAutoClear: 15, autoUpdate: true },
+      },
       version: 0,
     });
     await useStore.persist.rehydrate();
     expect(useStore.getState().settings).toEqual({
       theme: "dark",
+      locale: "en",
       clipboardAutoClear: 15,
-      autoUpdate: true,
     });
+    useStore.getState().resetSettings();
+  });
+
+  it("resets settings to defaults", () => {
+    useStore.getState().updateSettings({ theme: "dark", clipboardAutoClear: 0 });
+    useStore.getState().resetSettings();
+    expect(useStore.getState().settings).toEqual({
+      theme: "system",
+      locale: "en",
+      clipboardAutoClear: 30,
+    });
+  });
+
+  it("updater no-ops outside Tauri", async () => {
+    expect(await useStore.getState().checkForUpdates()).toBe(false);
+    await useStore.getState().downloadUpdate();
+    await useStore.getState().installUpdate();
+    expect(useStore.getState().updateProgress).toBeNull();
+    expect(useStore.getState().updateError).toBeNull();
+    expect(useStore.getState().updatePendingRestart).toBe(false);
   });
 
   it("updates search query", () => {
@@ -56,7 +93,7 @@ describe("app-store", () => {
   it("updates settings partially", () => {
     useStore.getState().updateSettings({ clipboardAutoClear: 15 });
     expect(useStore.getState().settings.clipboardAutoClear).toBe(15);
-    expect(useStore.getState().settings.autoUpdate).toBe(true);
+    expect(useStore.getState().settings.theme).toBe("system");
     // revert
     useStore.getState().updateSettings({ clipboardAutoClear: 30 });
   });

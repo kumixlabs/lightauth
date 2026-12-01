@@ -11,7 +11,5 @@
     "process:allow-restart",
     "updater:default"
   ],
-  "windows": [
-    "main"
-  ]
+  "windows": ["main"]
 }

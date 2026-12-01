@@ -2,7 +2,7 @@
 
 **Product:** LightAuth\
 **Tagline:** A lightweight desktop authenticator for secure two-factor authentication.\
-**Status:** Planning\
+**Status:** Released (`v0.2.0`)\
 **Platforms:** Windows, macOS, Linux\
 **Primary Audience:** Developers, power users, and anyone who needs
 TOTP authenticator codes on their desktop without reaching for a phone.
@@ -112,7 +112,7 @@ on desktop for quick glance-and-copy usage.
 ## 5.2 Initial Release (0.1.0)
 
 **All three desktop platforms** — Windows, macOS, Linux. Built via
-GitHub Actions matrix (NSIS + portable exe, DMG per-arch, AppImage + deb).
+GitHub Actions matrix (NSIS + portable exe, DMG + app updater bundle per-arch, AppImage + deb).
 
 ## 5.3 Future Releases
 
@@ -215,7 +215,7 @@ Vault (single JSON file on disk)
 
 ## 8.2 Storage
 
-- Single vault file: `~/.lightauth/vault.json` (or platform-appropriate app data directory).
+- Single vault file in the OS data directory: `%APPDATA%/lightauth/vault.json` (Windows), `~/.config/lightauth/vault.json` (Linux), `~/Library/Application Support/lightauth/vault.json` (macOS).
 - Vault file format: JSON.
 - No encryption — instant access on app launch.
 - Backup files: same JSON format, exported to user-chosen location.
@@ -378,11 +378,10 @@ Click on code area also copies to clipboard.
 | Default digits       | 6       | 6 / 8                  |
 | Default algorithm    | SHA1    | SHA1 / SHA256 / SHA512 |
 | Default period       | 30s     | 15 / 30 / 60           |
-| Auto-update          | On      | On / Off               |
-| Clipboard auto-clear | 30s     | Off / 10 / 30 / 60s    |
+| Language             | OS      | English / Indonesia    |
+| Clipboard auto-clear | 30s     | Off / 15 / 30 / 60s    |
 
-Settings stored in a separate unencrypted config file
-(`~/.lightauth/config.json`) — no secrets in this file.
+Settings stored separately from the vault (webview `localStorage`, key `lightauth-store`) — no secrets in it. Window geometry in `window-state.json` next to the vault.
 
 ---
 
@@ -560,7 +559,7 @@ src-tauri/src/
 
 - CSV/JSON import from Google Authenticator, Authy, etc.
 - Installer builds for Windows, macOS, Linux.
-- Auto-update via Tauri updater plugin.
+- Auto-update via Tauri updater plugin (background download, manual restart).
 
 ---
 

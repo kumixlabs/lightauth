@@ -1,4 +1,5 @@
 export type Theme = "light" | "dark" | "system";
+export type Locale = "en" | "id";
 
 export interface Workspace {
   id: string;
@@ -48,8 +49,8 @@ export interface AccountPatch {
 
 export interface AppSettings {
   theme: Theme;
+  locale: Locale;
   clipboardAutoClear: number; // seconds, 0 = off
-  autoUpdate: boolean;
 }
 
 export interface ImportResult {

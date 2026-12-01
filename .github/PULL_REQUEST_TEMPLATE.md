@@ -16,6 +16,7 @@
 
 - [ ] Lint passes (`bun run lint`)
 - [ ] Type-check passes (`bun run types:check`)
+- [ ] Unit tests pass (`bun test` and `cargo test` in `src-tauri/`)
 - [ ] Frontend build succeeds (`bun run build`)
 - [ ] Rust check passes (`cargo check` in `src-tauri/`)
 - [ ] Commit messages follow conventional commits

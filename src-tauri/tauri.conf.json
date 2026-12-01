@@ -1,13 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LightAuth",
-  "version": "0.1.7",
+  "version": "0.2.0",
   "identifier": "com.lightauth.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:8000",
     "beforeDevCommand": "bun run dev",
-    "beforeBuildCommand": "bun run build"
+    "beforeBuildCommand": "bun run build",
+    "removeUnusedCommands": true
   },
   "app": {
     "withGlobalTauri": false,

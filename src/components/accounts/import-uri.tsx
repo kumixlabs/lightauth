@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { toastError, toastSuccess } from "@kumix/ui/custom/toast";
 import { Button } from "@kumix/ui/ui/button";
@@ -20,6 +21,7 @@ interface ImportUriDialogProps {
 
 export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
   const importUri = useStore((s) => s.importUri);
+  const t = useTranslations("ImportUri");
   const [uris, setUris] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -32,7 +34,7 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
       .filter((l) => l.startsWith("otpauth://") || l.startsWith("otpauth-migration://"));
 
     if (lines.length === 0) {
-      setError("Paste at least one otpauth:// or otpauth-migration:// URI");
+      setError(t("noUri"));
       return;
     }
 
@@ -56,12 +58,15 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
 
     if (imported > 0) {
       toastSuccess({
-        message: `Imported ${imported} account(s)${skipped > 0 ? `, skipped ${skipped}` : ""}`,
+        message:
+          skipped > 0
+            ? t("importedWithSkipped", { imported, skipped })
+            : t("imported", { imported }),
       });
       onOpenChange(false);
       setUris("");
     } else if (errors.length > 0) {
-      toastError({ message: "Failed to import account(s)" });
+      toastError({ message: t("failed") });
     }
     if (errors.length > 0) {
       setError(errors.join("\n"));
@@ -79,15 +84,15 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
         }
       }}
     >
-      <DialogContent className="max-h-[80vh] max-w-105 overflow-y-auto">
+      <DialogContent className="max-h-[80vh] max-w-105 overflow-y-auto overscroll-none">
         <DialogHeader>
-          <DialogTitle>Import from URI</DialogTitle>
+          <DialogTitle>{t("title")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1.5">
-            <Label>otpauth:// or otpauth-migration:// URIs (one per line)</Label>
+            <Label>{t("label")}</Label>
             <Textarea
-              placeholder="otpauth://totp/GitHub:user?secret=JBSWY3DPEHPK3PXP&issuer=GitHub&#10;otpauth-migration://offline?data=..."
+              placeholder={t("placeholder")}
               value={uris}
               onChange={(e) => setUris(e.target.value)}
               rows={5}
@@ -98,10 +103,10 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
           {error && <p className="text-destructive text-xs whitespace-pre-wrap">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("cancel")}
             </Button>
             <Button type="submit" disabled={loading}>
-              {loading ? "Importing..." : "Import"}
+              {loading ? t("importing") : t("import")}
             </Button>
           </DialogFooter>
         </form>

@@ -1,13 +1,18 @@
 [package]
 name = "lightauth"
-version = "0.1.7"
+version = "0.2.0"
 description = "LightAuth - A lightweight desktop authenticator for secure two-factor authentication."
 authors = ["Kumix Labs"]
 license = "MIT"
 repository = "https://github.com/kumixlabs/lightauth"
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
 edition = "2021"
 
 [lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "lightauth_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
@@ -20,7 +25,7 @@ tauri-plugin-clipboard-manager = "2"
 tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
-tauri = "2"
+tauri = { version = "2", features = [] }
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 totp-rs = { version = "5", features = ["gen_secret", "otpauth"] }

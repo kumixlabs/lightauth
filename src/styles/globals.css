@@ -15,6 +15,19 @@
   --primary: oklch(0.718 0.122 275.102);
 }
 
+/* Root fills the window; scroll lives in the inner containers only, so
+   touchpad scrolling never rubber-bands the app shell. */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

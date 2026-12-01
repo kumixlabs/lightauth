@@ -3,48 +3,47 @@ import { useEffect } from "react";
 import { useStore } from "@/stores/app-store";
 
 export function useKeyboardShortcuts() {
-  const setAddAccountOpen = useStore((s) => s.setAddAccountOpen);
-  const setImportUriOpen = useStore((s) => s.setImportUriOpen);
-  const setSettingsOpen = useStore((s) => s.setSettingsOpen);
-  const workspaces = useStore((s) => s.workspaces);
-  const setActiveWorkspace = useStore((s) => s.setActiveWorkspace);
-
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
-
-      switch (e.key) {
+      // Ctrl/Cmd+letter shortcuts must not fire while a dialog is open, or
+      // they would interrupt typing in its inputs.
+      const s = useStore.getState();
+      const inModal = s.settingsOpen || s.addAccountOpen || s.importUriOpen || !!s.editingAccount;
+      // CapsLock / non-QWERTY layouts must not break letter matching.
+      const key = e.key.toLowerCase();
+      if (key >= "1" && key <= "9") {
+        // Ctrl+1..9 → switch workspace
+        const idx = Number.parseInt(key) - 1;
+        if (s.workspaces[idx]) {
+          e.preventDefault();
+          void s.setActiveWorkspace(s.workspaces[idx].id);
+        }
+        return;
+      }
+      if (inModal) return;
+      switch (key) {
         case "n":
           e.preventDefault();
-          setAddAccountOpen(true);
+          s.setAddAccountOpen(true);
           break;
         case "i":
           e.preventDefault();
-          setImportUriOpen(true);
+          s.setImportUriOpen(true);
           break;
         case ",":
           e.preventDefault();
-          setSettingsOpen(true);
+          s.setSettingsOpen(true);
           break;
         case "k":
         case "f":
           e.preventDefault();
           document.getElementById("search-input")?.focus();
           break;
-        default:
-          // Ctrl+1..9 → switch workspace
-          if (e.key >= "1" && e.key <= "9") {
-            const idx = Number.parseInt(e.key) - 1;
-            if (workspaces[idx]) {
-              e.preventDefault();
-              setActiveWorkspace(workspaces[idx].id);
-            }
-          }
       }
     };
-
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [workspaces, setActiveWorkspace, setAddAccountOpen, setImportUriOpen, setSettingsOpen]);
+  }, []);
 }

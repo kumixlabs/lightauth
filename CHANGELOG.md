@@ -2,6 +2,22 @@
 
 All notable changes to LightAuth will be documented in this file.
 
+## 0.2.0 - 01-12-2026
+
+### Changed
+
+- **beUI Motion controls**: Settings now uses `@kumix/ui/motion` `Switch` and `MorphSelect` (theme, clipboard auto-clear); workspace switcher and Add Account menus use `motion/dropdown-menu`.
+- **Tooltips**: icon-only buttons (Settings, clear search, rename/delete workspace) show `motion/tooltip` labels and carry `aria-label`s.
+- **Auto-update**: download and install are now separate steps (Windows-safe: `downloadAndInstall()` launched NSIS and exited before anything could be guarded), one in-flight guard shared by the background check and the Settings row, no duplicate release checks, live download progress in Settings. Updates download silently in the background and install only when you click **Restart to update** (Header or Settings) — the auto-update toggle is gone because the check is free and the restart is always yours.
+- **Localization**: English and Indonesian interfaces (`use-intl`, `messages/en.json` / `messages/id.json`) selectable in Settings, auto-detected from the OS language on first launch; locale parity enforced by `src/lib/locale-parity.test.ts`.
+- **Crash recovery**: root `ErrorBoundary` shows a localized recovery screen with a reload button instead of a blank window.
+- **Dark-mode flash fixed**: theme is applied before React mounts (`applyInitialTheme`).
+- **Window state**: size, position and maximized state persist across launches (`window-state.json`); "Reset to defaults" in Settings now also resets window geometry and asks for confirmation.
+- **Settings dialog**: grouped rows with icons, sticky header/footer (Reset + Close always reachable), live update status line with proper idle / up-to-date / error states, account counts per workspace.
+- Keyboard shortcuts now ignore CapsLock/layout differences and no longer fire while a dialog is open (typing `Ctrl+N` inside a form no longer opens another dialog).
+- All three manifests' version sync enforced by `src/lib/version-sync.test.ts`; `removeUnusedCommands` strips unused Tauri commands from the binary.
+- **Window layout**: `html`, `body`, `#root` fill the window with `overflow: hidden` and `overscroll-behavior: none` (plus scroll containers) so touchpad scrolling no longer rubber-bands the app shell.
+
 ## 0.1.7 - 26-11-2026
 
 ### Features

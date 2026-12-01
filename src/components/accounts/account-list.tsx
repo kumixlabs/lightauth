@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { Reorder } from "framer-motion";
 import { Check, Copy, GripVertical, Pencil, Trash2 } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 import { ConfirmDialog } from "@kumix/ui/custom/confirm-dialog";
 import { toastSuccess } from "@kumix/ui/custom/toast";
@@ -24,6 +25,7 @@ export function AccountList() {
   const setEditingAccount = useStore((s) => s.setEditingAccount);
   const deleteAccount = useStore((s) => s.deleteAccount);
   const reorderAccounts = useStore((s) => s.reorderAccounts);
+  const t = useTranslations("AccountList");
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
@@ -33,34 +35,37 @@ export function AccountList() {
   const clearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
 
-  const handleCopy = useCallback(async (id: string, code: string) => {
-    try {
-      await writeText(code);
-    } catch {
-      navigator.clipboard.writeText(code).catch(() => {});
-    }
-    setCopiedId(id);
-    toastSuccess({ message: "Code copied!" });
-    setTimeout(() => {
-      setCopiedId((curr) => (curr === id ? null : curr));
-    }, 1500);
+  const handleCopy = useCallback(
+    async (id: string, code: string) => {
+      try {
+        await writeText(code);
+      } catch {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      setCopiedId(id);
+      toastSuccess({ message: t("codeCopied") });
+      setTimeout(() => {
+        setCopiedId((curr) => (curr === id ? null : curr));
+      }, 1500);
 
-    // Auto-clear clipboard
-    const autoClearSec = useStore.getState().settings.clipboardAutoClear;
-    if (autoClearSec > 0) {
-      if (clearTimer.current) clearTimeout(clearTimer.current);
-      clearTimer.current = setTimeout(async () => {
-        try {
-          const current = await readText();
-          if (current === code) {
-            await writeText("");
+      // Auto-clear clipboard
+      const autoClearSec = useStore.getState().settings.clipboardAutoClear;
+      if (autoClearSec > 0) {
+        if (clearTimer.current) clearTimeout(clearTimer.current);
+        clearTimer.current = setTimeout(async () => {
+          try {
+            const current = await readText();
+            if (current === code) {
+              await writeText("");
+            }
+          } catch {
+            // ignore
           }
-        } catch {
-          // ignore
-        }
-      }, autoClearSec * 1000);
-    }
-  }, []);
+        }, autoClearSec * 1000);
+      }
+    },
+    [t],
+  );
 
   const filteredAccounts = useMemo(() => {
     if (!searchQuery) return accounts;
@@ -81,8 +86,8 @@ export function AccountList() {
   const saveReorder = useCallback(async () => {
     await reorderAccounts(reorderIds);
     setReordering(false);
-    toastSuccess({ message: "Order saved" });
-  }, [reorderIds, reorderAccounts]);
+    toastSuccess({ message: t("orderSaved") });
+  }, [reorderIds, reorderAccounts, t]);
 
   // Cancel on Escape
   useEffect(() => {
@@ -168,12 +173,12 @@ export function AccountList() {
   );
 
   const leftActions: SwipeAction[] = [
-    { id: "copy", label: "Copy", icon: <Copy className="size-4" />, tone: "success" },
+    { id: "copy", label: t("copy"), icon: <Copy className="size-4" />, tone: "success" },
   ];
 
   const rightActions: SwipeAction[] = [
-    { id: "edit", label: "Edit", icon: <Pencil className="size-4" />, tone: "primary" },
-    { id: "delete", label: "Delete", icon: <Trash2 className="size-4" />, tone: "danger" },
+    { id: "edit", label: t("edit"), icon: <Pencil className="size-4" />, tone: "primary" },
+    { id: "delete", label: t("delete"), icon: <Trash2 className="size-4" />, tone: "danger" },
   ];
 
   if (accounts.length === 0) {
@@ -182,10 +187,8 @@ export function AccountList() {
         <div className="bg-muted flex size-12 items-center justify-center rounded-full">
           <Copy className="text-muted-foreground size-6" />
         </div>
-        <h3 className="mt-3 text-sm font-semibold">No accounts yet</h3>
-        <p className="text-muted-foreground mt-1 text-xs">
-          Add your first 2FA account using the + button above.
-        </p>
+        <h3 className="mt-3 text-sm font-semibold">{t("noAccounts")}</h3>
+        <p className="text-muted-foreground mt-1 text-xs">{t("noAccountsHint")}</p>
       </div>
     );
   }
@@ -193,7 +196,7 @@ export function AccountList() {
   if (filteredAccounts.length === 0) {
     return (
       <div className="text-muted-foreground flex flex-1 items-center justify-center p-8 text-center text-sm">
-        No accounts matching &ldquo;{searchQuery}&rdquo;
+        {t("noMatches", { query: searchQuery })}
       </div>
     );
   }
@@ -203,19 +206,17 @@ export function AccountList() {
     return (
       <div className="flex flex-1 flex-col overflow-hidden">
         <div className="border-border bg-accent/50 flex items-center justify-between border-b px-4 py-2">
-          <span className="text-muted-foreground text-xs font-medium">
-            Drag to reorder • Esc to cancel
-          </span>
+          <span className="text-muted-foreground text-xs font-medium">{t("dragToReorder")}</span>
           <div className="flex gap-1.5">
             <Button size="xs" variant="ghost" onClick={() => setReordering(false)}>
-              Cancel
+              {t("cancel")}
             </Button>
             <Button size="xs" onClick={saveReorder}>
-              Done
+              {t("done")}
             </Button>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto px-3 py-2">
+        <div className="flex-1 overflow-y-auto overscroll-none px-3 py-2">
           <Reorder.Group
             axis="y"
             values={reorderIds}
@@ -295,7 +296,7 @@ export function AccountList() {
               {isCopied ? (
                 <span className="flex items-center gap-1">
                   <Check className="size-3.5" />
-                  Copied
+                  {t("copied")}
                 </span>
               ) : (
                 formatCode(a.code)
@@ -313,7 +314,7 @@ export function AccountList() {
   return (
     <>
       <div
-        className="flex-1 overflow-y-auto px-3 py-2"
+        className="flex-1 overflow-y-auto overscroll-none px-3 py-2"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={cancelLongPress}
@@ -325,21 +326,24 @@ export function AccountList() {
           items={items}
           onAction={handleAction}
           closeOnAction
-          classNames={{ surface: "!cursor-default bg-card shadow-sm dark:shadow-none" }}
+          classNames={{ surface: "!cursor-default bg-card shadow-sm dark:shadow-none min-h-auto" }}
         />
       </div>
 
       <ConfirmDialog
         open={!!accountToDelete}
         onOpenChange={(open) => !open && setAccountToDelete(null)}
-        title="Delete Account"
-        description={`Delete "${accountToDelete?.issuer} - ${accountToDelete?.account}"? This action cannot be undone.`}
-        confirmText="Delete"
-        cancelText="Cancel"
+        title={t("deleteTitle")}
+        description={t("deleteDescription", {
+          issuer: accountToDelete?.issuer ?? "",
+          account: accountToDelete?.account ?? "",
+        })}
+        confirmText={t("delete")}
+        cancelText={t("cancel")}
         onConfirm={async () => {
           if (accountToDelete) {
             await deleteAccount(accountToDelete.id);
-            toastSuccess({ message: "Account deleted" });
+            toastSuccess({ message: t("deleted") });
             setAccountToDelete(null);
           }
         }}

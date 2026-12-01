@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { Button } from "@kumix/ui/ui/button";
 import {
@@ -23,6 +24,7 @@ interface AccountFormProps {
 export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
   const createAccount = useStore((s) => s.createAccount);
   const updateAccount = useStore((s) => s.updateAccount);
+  const t = useTranslations("AccountForm");
 
   const [issuer, setIssuer] = useState("");
   const [accountName, setAccountName] = useState("");
@@ -51,7 +53,7 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
     e.preventDefault();
     const cleanSecret = sanitizeSecret(secret);
     if (!issuer.trim() || !cleanSecret) {
-      setError("Issuer and secret are required");
+      setError(t("issuerSecretRequired"));
       return;
     }
     setLoading(true);
@@ -83,35 +85,35 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[80vh] max-w-105 overflow-y-auto">
+      <DialogContent className="max-h-[80vh] max-w-105 overflow-y-auto overscroll-none">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Edit Account" : "Add Account"}</DialogTitle>
+          <DialogTitle>{isEditing ? t("edit") : t("add")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="issuer">Issuer *</Label>
+            <Label htmlFor="issuer">{t("issuer")}</Label>
             <Input
               id="issuer"
-              placeholder="Google, GitHub, AWS..."
+              placeholder={t("issuerPlaceholder")}
               value={issuer}
               onChange={(e) => setIssuer(e.target.value)}
               autoFocus
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="account-name">Account</Label>
+            <Label htmlFor="account-name">{t("account")}</Label>
             <Input
               id="account-name"
-              placeholder="user@example.com"
+              placeholder={t("accountPlaceholder")}
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="secret">Secret (Base32) {isEditing ? "(read-only)" : "*"}</Label>
+            <Label htmlFor="secret">{isEditing ? t("secretReadonly") : t("secret")}</Label>
             <Input
               id="secret"
-              placeholder="JBSWY3DPEHPK3PXP"
+              placeholder={t("secretPlaceholder")}
               value={secret}
               onChange={(e) => setSecret(sanitizeSecret(e.target.value))}
               className="font-mono text-sm"
@@ -121,10 +123,10 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
           {error && <p className="text-destructive text-sm">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("cancel")}
             </Button>
             <Button type="submit" disabled={loading}>
-              {loading ? "Saving..." : isEditing ? "Save" : "Add"}
+              {loading ? t("saving") : isEditing ? t("save") : t("submit")}
             </Button>
           </DialogFooter>
         </form>

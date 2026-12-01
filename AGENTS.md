@@ -15,10 +15,17 @@
 # Architecture & Tech Stack
 
 - **Product**: LightAuth — lightweight offline desktop TOTP authenticator (PRD: `LightAuth-PRD.md`).
-- **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 + `@kumix/ui` component library.
+- **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS v4 + `@kumix/ui` + `use-intl` + Lucide icons.
+- **Theme, ErrorBoundary & i18n**:
+  - `applyInitialTheme(STORAGE_KEY)` (`src/hooks/use-theme.ts`) runs synchronously in `src/main.tsx` before React mounts to prevent white-flash in dark mode.
+  - `ErrorBoundary` (`src/components/providers/error-boundary.tsx`) wraps `<App />` inside `I18nProvider` so unexpected UI crashes show a localized recovery screen with reload.
+  - `use-intl` via `I18nProvider` (`src/components/providers/i18n.tsx`) with catalogs in `messages/en.json` and `messages/id.json`. Active `locale` (`"en" | "id"`) is auto-detected from `navigator.language` on first launch, persisted in `settings`, and keeps `<html lang>` in sync.
+  - Keep locale parity: every key and ICU placeholder added to `messages/en.json` must exist in `messages/id.json` (enforced by `src/lib/locale-parity.test.ts`). No hardcoded user-facing strings in components.
 - **Backend**: Tauri 2 (Rust) + `totp-rs` (code generation) + `rqrr` & `quircs` & `image` (QR decoding) + `data-encoding` (Base32/Base64).
-- **Auto-update**: `@tauri-apps/plugin-updater`. `App.tsx` runs a silent `check()` on launch when `settings.autoUpdate` (default ON) → `downloadAndInstall()` → `relaunch()`. Manual check in Settings (`UpdateCheckerRow`). Artifacts signed in CI (`release.yml`), `createUpdaterArtifacts: true`.
-- **State**: Zustand store at `src/stores/app-store.ts` (persisted to `localStorage`: `activeWorkspaceId`, `settings`).
+- **Auto-update**: `@tauri-apps/plugin-updater`. Logic lives in the store (`checkForUpdates` / `downloadUpdate` / `installUpdate`); `App.tsx` triggers a silent check + background `downloadUpdate()` on launch. Flow: `check()` → `download()` (progress in `updateProgress`) → `updatePendingRestart = true` → `install()` → `relaunch()` ONLY on explicit user click on **Restart to update** (Header or Settings `UpdateCheckerRow`). Never use `downloadAndInstall()`: on Windows it launches NSIS and exits the process immediately. Artifacts signed in CI (`release.yml`), `createUpdaterArtifacts: true`, macOS bundles `dmg,app`.
+- **UI kit**: prefer `@kumix/ui/motion` for animated controls where used (`MorphSelect`, `DropdownMenu`, `Tooltip` + root `TooltipProvider`); they are not drop-in replacements for the `ui/` primitives (e.g. menu items use `onSelect`, triggers take a single child element).
+- **State**: Zustand store at `src/stores/app-store.ts` persisted under `STORAGE_KEY = "lightauth-store"` (`activeWorkspaceId`, `settings`). Validated deep `merge` for `settings` so newly added keys keep defaults and unknown persisted values (`theme`/`locale`) safely fall back. `resetSettings()` restores `DEFAULT_SETTINGS` and window geometry.
+- **Window state**: `src-tauri/src/window_state.rs` persists size/position/maximized to `window-state.json` next to the vault (1s throttle, multi-monitor bounds check on restore, `reset_window_state` command).
 - **Vault storage**: Plain JSON at `$APPDATA/lightauth/vault.json` (or `~/.config/lightauth/vault.json` on Linux, `~/Library/Application Support/lightauth/vault.json` on macOS).
   - Storage writes are atomic: written to `vault.json.tmp` then renamed to `vault.json` to prevent file corruption.
   - Zero encryption, zero master password.
@@ -44,7 +51,7 @@
 
 # Key Project Rules
 
-- **Version bumps**: Always bump ALL THREE manifests together: `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`. Tauri reads the version string from `tauri.conf.json`.
+- **Version bumps**: Always bump ALL THREE manifests together: `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` (enforced by `src/lib/version-sync.test.ts`). Tauri reads the version string from `tauri.conf.json`.
 - **Git tags**: The user pushes git tags manually. Never create or push git tags from assistant tools.
 - **Offline only**: Strictly zero outgoing/incoming network requests except the built-in Tauri updater check.
 - **Zero runtime bloat**: Never add external dependencies if stdlib or existing crates/packages can handle it.

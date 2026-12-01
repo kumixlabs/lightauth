@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { relaunch } from "@tauri-apps/plugin-process";
-import { check } from "@tauri-apps/plugin-updater";
 import { ImagePlus, Link, Loader2, Plus } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 import { ToastContainer, toastError, toastSuccess } from "@kumix/ui/custom/toast";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@kumix/ui/ui/dialog";
+import { SoundProvider } from "@kumix/ui/lib/sound";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@kumix/ui/ui/dropdown-menu";
+} from "@kumix/ui/motion/dropdown-menu";
+import { TooltipProvider } from "@kumix/ui/motion/tooltip";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@kumix/ui/ui/dialog";
 import { AccountForm } from "@/components/accounts/account-form";
 import { AccountList } from "@/components/accounts/account-list";
 import { ImportUriDialog } from "@/components/accounts/import-uri";
@@ -27,6 +28,7 @@ export default function App() {
   useTheme();
   useTotp();
   useKeyboardShortcuts();
+  const t = useTranslations("App");
 
   const loadWorkspaces = useStore((s) => s.loadWorkspaces);
   const addAccountOpen = useStore((s) => s.addAccountOpen);
@@ -38,17 +40,13 @@ export default function App() {
   const importQr = useStore((s) => s.importQr);
   const [importing, setImporting] = useState(false);
 
-  // Silent update check once per launch; auto-installs when enabled
+  // Silent update check once per launch; auto-downloads in background, waits
+  // for manual click on "Restart to update" in header before installing.
   useEffect(() => {
-    if (!useStore.getState().settings.autoUpdate) return;
-    check()
-      .then((update) => {
-        if (!update?.available) return;
-        void update
-          .downloadAndInstall()
-          .then(() => relaunch())
-          .catch((err) => console.error("Auto-update failed:", err));
-      })
+    void useStore
+      .getState()
+      .checkForUpdates()
+      .then((available) => (available ? useStore.getState().downloadUpdate() : undefined))
       .catch(() => {});
   }, []);
 
@@ -66,69 +64,80 @@ export default function App() {
     try {
       const result = await importQr(path as string);
       toastSuccess({
-        message: `Imported ${result.imported} account(s), skipped ${result.skipped}`,
+        message: t("qrImported", { imported: result.imported, skipped: result.skipped }),
       });
     } catch (err) {
-      toastError({ message: `QR import failed: ${err}` });
+      toastError({ message: t("qrImportFailed", { error: String(err) }) });
     } finally {
       setImporting(false);
     }
   };
 
   return (
-    <div className="bg-background text-foreground flex h-screen flex-col select-none">
-      <Header />
-      <SearchBar />
-      <AccountList />
+    <SoundProvider>
+      <TooltipProvider delay={300}>
+        <div className="bg-background text-foreground flex h-full w-full flex-col select-none">
+          <Header />
+          <SearchBar />
+          <AccountList />
 
-      {/* Bottom action bar */}
-      <div className="border-border border-t p-3">
-        <DropdownMenu>
-          <DropdownMenuTrigger className="bg-primary text-primary-foreground hover:bg-primary/90 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium">
-            <Plus className="size-4" />
-            Add Account
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="center" className="w-114 max-w-[calc(100vw-1.5rem)]">
-            <DropdownMenuItem onClick={() => setAddAccountOpen(true)}>
-              <Plus className="mr-2 size-4" />
-              Manual Entry
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setImportUriOpen(true)}>
-              <Link className="mr-2 size-4" />
-              Import URI
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleImportQr}>
-              <ImagePlus className="mr-2 size-4" />
-              Import QR Image
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      {/* Dialogs */}
-      <AccountForm open={addAccountOpen} onOpenChange={setAddAccountOpen} />
-      <AccountForm
-        open={!!editingAccount}
-        onOpenChange={(v) => !v && setEditingAccount(null)}
-        account={editingAccount}
-      />
-      <ImportUriDialog open={importUriOpen} onOpenChange={setImportUriOpen} />
-      <SettingsModal />
-
-      {/* Import progress dialog */}
-      <Dialog open={importing} onOpenChange={() => {}}>
-        <DialogContent className="max-w-56 sm:max-w-56" showCloseButton={false}>
-          <div className="flex flex-col items-center gap-3 py-2">
-            <Loader2 className="text-primary size-8 animate-spin" />
-            <DialogTitle className="text-center text-sm font-medium">Importing...</DialogTitle>
-            <DialogDescription className="text-muted-foreground text-center text-xs">
-              Decoding QR and importing accounts
-            </DialogDescription>
+          {/* Bottom action bar */}
+          <div className="border-border border-t p-3">
+            <DropdownMenu>
+              <DropdownMenuTrigger>
+                <button
+                  type="button"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium"
+                >
+                  <Plus className="size-4" />
+                  {t("addAccount")}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="center" className="w-114 max-w-[calc(100vw-1.5rem)]">
+                <DropdownMenuItem onSelect={() => setAddAccountOpen(true)}>
+                  <Plus className="mr-2 size-4" />
+                  {t("manualEntry")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setImportUriOpen(true)}>
+                  <Link className="mr-2 size-4" />
+                  {t("importUri")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleImportQr}>
+                  <ImagePlus className="mr-2 size-4" />
+                  {t("importQr")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-        </DialogContent>
-      </Dialog>
 
-      <ToastContainer />
-    </div>
+          {/* Dialogs */}
+          <AccountForm open={addAccountOpen} onOpenChange={setAddAccountOpen} />
+          <AccountForm
+            open={!!editingAccount}
+            onOpenChange={(v) => !v && setEditingAccount(null)}
+            account={editingAccount}
+          />
+          <ImportUriDialog open={importUriOpen} onOpenChange={setImportUriOpen} />
+          <SettingsModal />
+
+          {/* Import progress dialog */}
+          <Dialog open={importing} onOpenChange={() => {}}>
+            <DialogContent className="max-w-56 sm:max-w-56" showCloseButton={false}>
+              <div className="flex flex-col items-center gap-3 py-2">
+                <Loader2 className="text-primary size-8 animate-spin" />
+                <DialogTitle className="text-center text-sm font-medium">
+                  {t("importing")}
+                </DialogTitle>
+                <DialogDescription className="text-muted-foreground text-center text-xs">
+                  {t("importingHint")}
+                </DialogDescription>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <ToastContainer />
+        </div>
+      </TooltipProvider>
+    </SoundProvider>
   );
 }

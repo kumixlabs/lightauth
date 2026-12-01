@@ -1,6 +1,9 @@
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check, type Update } from "@tauri-apps/plugin-updater";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import { isValidTheme } from "@/hooks/use-theme";
 import {
   accountCreate,
   accountDelete,
@@ -19,14 +22,82 @@ import {
   workspaceList,
   workspaceUpdate,
 } from "@/lib/commands";
+import { isTauri, resetWindowState } from "@/lib/tauri";
 import type {
   AccountInput,
   AccountPatch,
   AccountWithCode,
   AppSettings,
   ImportResult,
+  Locale,
   Workspace,
 } from "@/types";
+
+export const STORAGE_KEY = "lightauth-store";
+
+export function isValidLocale(value: unknown): value is Locale {
+  return value === "en" || value === "id";
+}
+
+export function detectLocale(): Locale {
+  if (typeof navigator === "undefined" || !navigator.language) return "en";
+  return navigator.language.toLowerCase().startsWith("id") ? "id" : "en";
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  theme: "system",
+  locale: detectLocale(),
+  clipboardAutoClear: 30,
+};
+
+// Updater handles stay outside the store: `Update` is a class instance with
+// methods, not serializable UI state.
+let stagedUpdate: Update | null = null;
+let stagedDownloaded = false;
+let updaterInFlight = false;
+
+function setStagedUpdate(next: Update | null, downloaded: boolean) {
+  if (stagedUpdate && stagedUpdate !== next) {
+    void stagedUpdate.close().catch(() => {});
+  }
+  stagedUpdate = next;
+  stagedDownloaded = downloaded;
+}
+
+function formatError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+async function ensureDownloaded(set: (partial: Partial<AppState>) => void): Promise<Update | null> {
+  let update = stagedUpdate;
+  if (!update) {
+    const found = await check();
+    if (!found?.available) {
+      setStagedUpdate(null, false);
+      set({ updateAvailable: null, updatePendingRestart: false });
+      return null;
+    }
+    update = found;
+    setStagedUpdate(found, false);
+  }
+  set({ updateAvailable: update.version });
+  if (!stagedDownloaded) {
+    set({ updateProgress: { received: 0, total: null } });
+    let received = 0;
+    let total: number | null = null;
+    // Download separately: on Windows `downloadAndInstall()` launches the
+    // NSIS installer and exits the process immediately.
+    await update.download((event) => {
+      if (event.event === "Started") total = event.data.contentLength ?? null;
+      if (event.event === "Progress") received += event.data.chunkLength;
+      set({ updateProgress: { received, total } });
+    });
+    stagedDownloaded = true;
+    set({ updatePendingRestart: true });
+  }
+  set({ updateProgress: null });
+  return update;
+}
 
 interface AppState {
   // Data
@@ -44,11 +115,23 @@ interface AppState {
   importUriOpen: boolean;
   editingAccount: AccountWithCode | null;
 
+  /** Newer release found by `checkForUpdates`. */
+  updateAvailable: string | null;
+  /** Auto-update download progress (bytes); null when idle. */
+  updateProgress: { received: number; total: number | null } | null;
+  /** Update downloaded in background waiting explicit user click to install & restart. */
+  updatePendingRestart: boolean;
+  updateError: string | null;
+
   // Actions
   loadWorkspaces: () => Promise<void>;
   setActiveWorkspace: (id: string) => Promise<void>;
   refreshCodes: () => Promise<void>;
   setSearchQuery: (q: string) => void;
+
+  // Settings
+  updateSettings: (patch: Partial<AppSettings>) => void;
+  resetSettings: () => void;
 
   // Workspace CRUD
   createWorkspace: (name: string) => Promise<Workspace>;
@@ -70,19 +153,18 @@ interface AppState {
   exportWorkspace: (workspaceId: string, path: string) => Promise<void>;
   importWorkspace: (workspaceId: string, path: string) => Promise<ImportResult>;
 
-  // Settings
-  updateSettings: (patch: Partial<AppSettings>) => void;
   setSettingsOpen: (open: boolean) => void;
   setAddAccountOpen: (open: boolean) => void;
   setImportUriOpen: (open: boolean) => void;
   setEditingAccount: (account: AccountWithCode | null) => void;
-}
 
-const defaultSettings: AppSettings = {
-  theme: "system",
-  clipboardAutoClear: 30,
-  autoUpdate: true,
-};
+  /** Check for newer release; stages its handle without downloading or installing. */
+  checkForUpdates: () => Promise<boolean>;
+  /** Download available update in background; marks `updatePendingRestart` when ready. */
+  downloadUpdate: () => Promise<void>;
+  /** Download if needed, install staged update, relaunch (explicit user action). */
+  installUpdate: () => Promise<void>;
+}
 
 export const useStore = create<AppState>()(
   persist(
@@ -91,11 +173,15 @@ export const useStore = create<AppState>()(
       activeWorkspaceId: null,
       accounts: [],
       searchQuery: "",
-      settings: defaultSettings,
+      settings: DEFAULT_SETTINGS,
       settingsOpen: false,
       addAccountOpen: false,
       importUriOpen: false,
       editingAccount: null,
+      updateAvailable: null,
+      updateProgress: null,
+      updatePendingRestart: false,
+      updateError: null,
 
       loadWorkspaces: async () => {
         const workspaces = await workspaceList();
@@ -122,6 +208,13 @@ export const useStore = create<AppState>()(
       },
 
       setSearchQuery: (q) => set({ searchQuery: q }),
+
+      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+
+      resetSettings: () => {
+        set({ settings: { ...DEFAULT_SETTINGS } });
+        resetWindowState().catch(() => {});
+      },
 
       createWorkspace: async (name) => {
         const ws = await workspaceCreate(name);
@@ -209,25 +302,81 @@ export const useStore = create<AppState>()(
         return result;
       },
 
-      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
-
       setSettingsOpen: (open) => set({ settingsOpen: open }),
       setAddAccountOpen: (open) => set({ addAccountOpen: open }),
       setImportUriOpen: (open) => set({ importUriOpen: open }),
       setEditingAccount: (account) => set({ editingAccount: account }),
+
+      checkForUpdates: async () => {
+        if (!isTauri()) return false;
+        // Already resolved this launch: skip the duplicate network check.
+        if (stagedUpdate && get().updateAvailable) return true;
+        const update = await check();
+        if (!update?.available) {
+          setStagedUpdate(null, false);
+          set({ updateAvailable: null, updatePendingRestart: false });
+          return false;
+        }
+        setStagedUpdate(update, false);
+        set({ updateAvailable: update.version, updateError: null });
+        return true;
+      },
+
+      downloadUpdate: async () => {
+        if (!isTauri() || updaterInFlight) return;
+        updaterInFlight = true;
+        try {
+          set({ updateError: null });
+          await ensureDownloaded(set);
+        } catch (e) {
+          if (!stagedDownloaded) setStagedUpdate(null, false);
+          set({ updateProgress: null, updateError: formatError(e) });
+        } finally {
+          updaterInFlight = false;
+        }
+      },
+
+      installUpdate: async () => {
+        if (!isTauri() || updaterInFlight) return;
+        updaterInFlight = true;
+        try {
+          set({ updateError: null });
+          const update = await ensureDownloaded(set);
+          if (!update) return;
+          await update.install();
+          await relaunch();
+        } catch (e) {
+          if (!stagedDownloaded) setStagedUpdate(null, false);
+          set({ updateProgress: null, updateError: formatError(e) });
+        } finally {
+          updaterInFlight = false;
+        }
+      },
     }),
     {
-      name: "lightauth-store",
+      name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         activeWorkspaceId: state.activeWorkspaceId,
         settings: state.settings,
       }),
-      // Deep-merge settings so keys added in newer versions keep their defaults
-      // instead of becoming `undefined` for users with older persisted state.
+      // Deep-merge + validate settings so newer keys keep defaults and unknown
+      // persisted values (e.g. removed themes/locales) cannot crash IntlProvider.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>;
-        return { ...current, ...p, settings: { ...current.settings, ...p.settings } };
+        const raw = (p.settings ?? {}) as Partial<Record<keyof AppSettings, unknown>>;
+        return {
+          ...current,
+          ...p,
+          settings: {
+            theme: isValidTheme(raw.theme) ? raw.theme : current.settings.theme,
+            locale: isValidLocale(raw.locale) ? raw.locale : current.settings.locale,
+            clipboardAutoClear:
+              typeof raw.clipboardAutoClear === "number" && Number.isFinite(raw.clipboardAutoClear)
+                ? raw.clipboardAutoClear
+                : current.settings.clipboardAutoClear,
+          },
+        };
       },
     },
   ),

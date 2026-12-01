@@ -11,3 +11,9 @@ export function issuerInitial(issuer: string): string {
 export function sanitizeSecret(secret: string): string {
   return secret.replace(/\s+/g, "").toUpperCase();
 }
+
+export function formatBytes(bytes: number): string {
+  if (bytes === 0) return "0 B";
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  return `${parseFloat((bytes / 1024 ** i).toFixed(2))} ${["B", "KB", "MB", "GB"][i]}`;
+}

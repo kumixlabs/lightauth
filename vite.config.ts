@@ -15,6 +15,8 @@ export default defineConfig({
   build: {
     emptyOutDir: true,
     sourcemap: false,
+    // Large UI/motion bundles are acceptable for a bundled desktop app.
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, "index.html"),
