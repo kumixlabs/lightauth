@@ -11,6 +11,7 @@ export function useKeyboardShortcuts() {
       // they would interrupt typing in its inputs.
       const s = useStore.getState();
       const inModal = s.settingsOpen || s.addAccountOpen || s.importUriOpen || !!s.editingAccount;
+      if (inModal) return;
       // CapsLock / non-QWERTY layouts must not break letter matching.
       const key = e.key.toLowerCase();
       if (key >= "1" && key <= "9") {
@@ -22,7 +23,6 @@ export function useKeyboardShortcuts() {
         }
         return;
       }
-      if (inModal) return;
       switch (key) {
         case "n":
           e.preventDefault();

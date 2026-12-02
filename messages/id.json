@@ -13,7 +13,8 @@
     "importing": "Mengimpor...",
     "importingHint": "Mendekode QR dan mengimpor akun",
     "qrImported": "{imported} akun diimpor, {skipped} dilewati",
-    "qrImportFailed": "Impor QR gagal: {error}"
+    "qrImportFailed": "Impor QR gagal: {error}",
+    "commandFailed": "Tindakan gagal: {error}"
   },
   "ErrorBoundary": {
     "title": "Terjadi kesalahan",

@@ -62,12 +62,30 @@ describe("app-store", () => {
       locale: "en",
       clipboardAutoClear: 15,
     });
-    useStore.getState().resetSettings();
+    await useStore.getState().resetSettings();
   });
 
-  it("resets settings to defaults", () => {
+  it("ignores corrupt persisted entries and stale ephemeral top-level flags", () => {
+    const merge = useStore.persist.getOptions().merge!;
+    const corrupt = "not-an-object" as unknown as Parameters<typeof merge>[0];
+    expect(merge(corrupt, useStore.getState()).settings).toEqual({
+      theme: "system",
+      locale: "en",
+      clipboardAutoClear: 30,
+    });
+
+    const staleEphemeral = {
+      settingsOpen: true,
+      settings: { theme: "dark" },
+    } as unknown as Parameters<typeof merge>[0];
+    const mergedStale = merge(staleEphemeral, useStore.getState());
+    expect(mergedStale.settingsOpen).toBe(false);
+    expect(mergedStale.settings.theme).toBe("dark");
+  });
+
+  it("resets settings to defaults", async () => {
     useStore.getState().updateSettings({ theme: "dark", clipboardAutoClear: 0 });
-    useStore.getState().resetSettings();
+    await useStore.getState().resetSettings();
     expect(useStore.getState().settings).toEqual({
       theme: "system",
       locale: "en",

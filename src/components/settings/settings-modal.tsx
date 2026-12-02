@@ -97,10 +97,16 @@ export function SettingsModal() {
   const [editName, setEditName] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const handleReset = () => {
+  const handleReset = async () => {
     setConfirmReset(false);
-    resetSettings();
-    toastSuccess({ message: t("resetSuccess") });
+    try {
+      await resetSettings();
+      toastSuccess({ message: t("resetSuccess") });
+    } catch (err) {
+      toastError({
+        message: appT("commandFailed", { error: err instanceof Error ? err.message : String(err) }),
+      });
+    }
   };
 
   const handleSaveEdit = async () => {

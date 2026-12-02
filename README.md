@@ -66,6 +66,16 @@ Grab the latest release for your platform from [GitHub Releases](https://github.
 # Install dependencies
 bun install
 
+# Run checks & tests
+bun run lint                                       # Biome check
+bun run types:check                                # TypeScript check (tsc -b)
+bun test                                           # Frontend unit tests
+bun run build                                      # Frontend production build
+cargo fmt --check                                  # Rust format check (inside src-tauri/)
+cargo check --locked                               # Rust check (inside src-tauri/)
+cargo clippy --locked --all-targets -- -D warnings # Rust linter (inside src-tauri/)
+cargo test --locked                                # Rust tests (inside src-tauri/)
+
 # Run in development mode
 bun tauri dev
 ```

@@ -13,7 +13,8 @@
     "importing": "Importing...",
     "importingHint": "Decoding QR and importing accounts",
     "qrImported": "Imported {imported} account(s), skipped {skipped}",
-    "qrImportFailed": "QR import failed: {error}"
+    "qrImportFailed": "QR import failed: {error}",
+    "commandFailed": "Action failed: {error}"
   },
   "ErrorBoundary": {
     "title": "Something went wrong",

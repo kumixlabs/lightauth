@@ -131,7 +131,7 @@ interface AppState {
 
   // Settings
   updateSettings: (patch: Partial<AppSettings>) => void;
-  resetSettings: () => void;
+  resetSettings: () => Promise<void>;
 
   // Workspace CRUD
   createWorkspace: (name: string) => Promise<Workspace>;
@@ -211,9 +211,9 @@ export const useStore = create<AppState>()(
 
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
 
-      resetSettings: () => {
+      resetSettings: async () => {
+        await resetWindowState();
         set({ settings: { ...DEFAULT_SETTINGS } });
-        resetWindowState().catch(() => {});
       },
 
       createWorkspace: async (name) => {
@@ -361,13 +361,22 @@ export const useStore = create<AppState>()(
         settings: state.settings,
       }),
       // Deep-merge + validate settings so newer keys keep defaults and unknown
-      // persisted values (e.g. removed themes/locales) cannot crash IntlProvider.
+      // persisted values (e.g. removed themes/locales or corrupt entries) cannot crash IntlProvider.
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<AppState>;
-        const raw = (p.settings ?? {}) as Partial<Record<keyof AppSettings, unknown>>;
+        const p =
+          typeof persisted === "object" && persisted !== null
+            ? (persisted as Partial<AppState>)
+            : {};
+        const raw =
+          typeof p.settings === "object" && p.settings !== null
+            ? (p.settings as Partial<Record<keyof AppSettings, unknown>>)
+            : {};
         return {
           ...current,
-          ...p,
+          activeWorkspaceId:
+            typeof p.activeWorkspaceId === "string" || p.activeWorkspaceId === null
+              ? p.activeWorkspaceId
+              : current.activeWorkspaceId,
           settings: {
             theme: isValidTheme(raw.theme) ? raw.theme : current.settings.theme,
             locale: isValidLocale(raw.locale) ? raw.locale : current.settings.locale,

@@ -155,6 +155,7 @@ export function Header() {
                 value={workspaceName}
                 onChange={(e) => setWorkspaceName(e.target.value)}
                 autoFocus
+                required
               />
             </div>
             <DialogFooter>

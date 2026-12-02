@@ -2,7 +2,7 @@
 
 **Product:** LightAuth\
 **Tagline:** A lightweight desktop authenticator for secure two-factor authentication.\
-**Status:** Released (`v0.2.0`)\
+**Status:** Released (`v0.2.1`)\
 **Platforms:** Windows, macOS, Linux\
 **Primary Audience:** Developers, power users, and anyone who needs
 TOTP authenticator codes on their desktop without reaching for a phone.

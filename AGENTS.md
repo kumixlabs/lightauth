@@ -6,9 +6,10 @@
 - `bun run lint:fix` — Biome auto-fix unsafe lint/format errors
 - `bun test` — run frontend test suite (Bun test runner)
 - `bun run build` — frontend production build (`tsc -b && vite build`)
-- `cargo check` — Rust typecheck (run inside `src-tauri/`)
-- `cargo clippy -- -D warnings` — Rust strict linter check
-- `cargo test` — run Rust test suite (unit tests in `src-tauri/`)
+- `cargo check --locked` — Rust typecheck (run inside `src-tauri/`)
+- `cargo fmt --check` — Rust format check, rustfmt default style (run inside `src-tauri/`)
+- `cargo clippy --locked --all-targets -- -D warnings` — Rust strict linter check (run inside `src-tauri/`)
+- `cargo test --locked` — run Rust test suite (unit tests in `src-tauri/`)
 - `bun tauri dev` — launch full development desktop environment
 - `bun tauri build` — full production package build
 
@@ -20,7 +21,7 @@
   - `applyInitialTheme(STORAGE_KEY)` (`src/hooks/use-theme.ts`) runs synchronously in `src/main.tsx` before React mounts to prevent white-flash in dark mode.
   - `ErrorBoundary` (`src/components/providers/error-boundary.tsx`) wraps `<App />` inside `I18nProvider` so unexpected UI crashes show a localized recovery screen with reload.
   - `use-intl` via `I18nProvider` (`src/components/providers/i18n.tsx`) with catalogs in `messages/en.json` and `messages/id.json`. Active `locale` (`"en" | "id"`) is auto-detected from `navigator.language` on first launch, persisted in `settings`, and keeps `<html lang>` in sync.
-  - Keep locale parity: every key and ICU placeholder added to `messages/en.json` must exist in `messages/id.json` (enforced by `src/lib/locale-parity.test.ts`). No hardcoded user-facing strings in components.
+  - Keep locale parity and valid keys: every key and ICU placeholder added to `messages/en.json` must exist in `messages/id.json` (enforced by `src/lib/locale-parity.test.ts`), and literal `useTranslations` keys used in `src/` must exist in `messages/en.json` (`src/lib/i18n-usage.test.ts`). No hardcoded user-facing strings in components.
 - **Backend**: Tauri 2 (Rust) + `totp-rs` (code generation) + `rqrr` & `quircs` & `image` (QR decoding) + `data-encoding` (Base32/Base64).
 - **Auto-update**: `@tauri-apps/plugin-updater`. Logic lives in the store (`checkForUpdates` / `downloadUpdate` / `installUpdate`); `App.tsx` triggers a silent check + background `downloadUpdate()` on launch. Flow: `check()` → `download()` (progress in `updateProgress`) → `updatePendingRestart = true` → `install()` → `relaunch()` ONLY on explicit user click on **Restart to update** (Header or Settings `UpdateCheckerRow`). Never use `downloadAndInstall()`: on Windows it launches NSIS and exits the process immediately. Artifacts signed in CI (`release.yml`), `createUpdaterArtifacts: true`, macOS bundles `dmg,app`.
 - **UI kit**: prefer `@kumix/ui/motion` for animated controls where used (`MorphSelect`, `DropdownMenu`, `Tooltip` + root `TooltipProvider`); they are not drop-in replacements for the `ui/` primitives (e.g. menu items use `onSelect`, triggers take a single child element).

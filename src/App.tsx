@@ -22,6 +22,7 @@ import { SearchBar } from "@/components/shared/search-bar";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
 import { useTotp } from "@/hooks/use-totp";
+import { isTauri } from "@/lib/tauri";
 import { useStore } from "@/stores/app-store";
 
 export default function App() {
@@ -51,6 +52,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!isTauri()) return;
     loadWorkspaces();
   }, [loadWorkspaces]);
 

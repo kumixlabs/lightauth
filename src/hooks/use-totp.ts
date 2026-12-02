@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { isTauri } from "@/lib/tauri";
 import { useStore } from "@/stores/app-store";
 
 /**
@@ -13,7 +14,7 @@ export function useTotp() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   useEffect(() => {
-    if (!activeWorkspaceId) return;
+    if (!activeWorkspaceId || !isTauri()) return;
 
     refreshCodes();
 
