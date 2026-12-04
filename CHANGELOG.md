@@ -2,6 +2,27 @@
 
 All notable changes to LightAuth will be documented in this file.
 
+## [0.2.2] - 2026-12-04
+
+### Added
+
+- **Frameless title bar & Windows 11 Snap Layouts**: added `TitleBar` (`src/components/layout/title-bar.tsx`) with workspace switcher, draggable caption region, theme switcher, utility menu (`App settings`, `Check updates`, `About app`), and native-style window controls on Windows (`src-tauri/tauri.windows.conf.json` + `src-tauri/src/snap_layout.rs`), while preserving native OS frames on macOS/Linux.
+- **About dialog**: added `AboutDialog` (`src/components/settings/about-dialog.tsx`) showing version and release date from `CHANGELOG.md` via `__APP_VERSION_DATE__`.
+- **In-app updater safety & post-update notification**: added `supports_in_app_updates` command gating `.portable` marker and `-portable.exe` Windows builds, non-AppImage Linux builds, and dev builds; added 15s update check timeout and one-time post-update toast (`Updater.updated`).
+- **Account QR / URI export & management**: added `ShareAccountDialog` powered by zero-dependency pure-Rust QR generation (`src-tauri/src/totp/qr.rs` + `account_export_share`) to scan or copy `otpauth://` URIs per account, wired workspace reassignment in `AccountForm`, added an accessible card action menu (`Copy`, `Show QR / URI`, `Edit`, `Reorder`, `Delete`) alongside swipe/hold gestures, masked secret inputs with reveal toggles, and added collapsible Advanced TOTP options (`SHA1`/`SHA256`/`SHA512`, `6`/`8` digits, period).
+- **Clipboard paste & drag-and-drop QR import**: added `account_import_qr_bytes` plus window `paste` image handling and Tauri drag-and-drop overlay for `.png`/`.jpg`/`.bmp`/`.webp` QR images.
+- **Production browser hardening**: suppressed WebView context menu (`Reload`/`Save As`/`Inspect`, preserving inputs and selected text) and browser reload/save/print/devtools/find shortcuts (`F3`, `F5`, `F12`, `Ctrl+R/S/P/U/G`, `Ctrl+Shift+I/J`, plus modal `Ctrl+F`) in packaged desktop builds.
+
+### Fixed
+
+- **Updater menu progress state**: prioritized active `checking` and `updateProgress` spinner/labels over the `Download v...` state in `TitleBar`.
+- **Centered content width in maximized mode**: constrained `SearchBar`, `AccountList`, reorder controls, and the bottom Add Account bar to `max-w-120` (`480px`) so the content stays compact and centered even when the window is maximized full-width.
+- **Modal backdrop & reset behavior**: offset modal overlays below the `h-10` title bar so window controls remain accessible, closed `SettingsModal` on settings reset, and guarded `MorphSelect` handlers against null clears.
+- **Window state durability & clamping**: made `window-state.json` writes atomic (`json.tmp` → rename), cleared fullscreen before `unmaximize()` in `reset_window_state`, and extracted/tested `monitor.work_area()` bounds clamping.
+- **Account list interactions & accessibility**: removed the nested button inside account cards, prevented `Space` scroll on card activation, tracked/cleared copy feedback timers cleanly, surfaced reorder/delete errors via `toastError`, added `Esc` clear in `SearchBar`, and linked the `ImportUriDialog` label via `htmlFor`.
+- **Vault & import integrity**: prevented `account.id` collisions and rebased `sort_order` in `vault_import`, updated `account_move` to append moved accounts at the destination workspace's `max_order + 1`, validated target workspaces and normalized secrets across account commands, sorted `workspace_export` by `sort_order`, tried all `rqrr` grids when decoding QR images, and bounds-checked fixed-width protobuf wire skips in `migration.rs`.
+- **Capabilities & docs**: removed redundant `core:window:allow-is-maximized` permission and aligned `README.md`, `AGENTS.md`, and `LightAuth-PRD.md` with Base UI, Windows portable artifacts, `480×720` minimum bounds, and platform vault/config paths.
+
 ## 0.2.1 - 02-12-2026
 
 ### Changed

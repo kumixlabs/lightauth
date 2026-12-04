@@ -74,6 +74,13 @@ pub struct ImportResult {
     pub skipped: u32,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct AccountShare {
+    pub uri: String,
+    pub qr_size: usize,
+    pub qr_modules: Vec<bool>,
+}
+
 fn default_algorithm() -> String {
     "SHA1".to_string()
 }

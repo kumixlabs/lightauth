@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use image::GrayImage;
+use image::{DynamicImage, GrayImage};
 
 use crate::import::migration::parse_migration_uri;
 use crate::import::uri::parse_otpauth_uri;
@@ -9,15 +9,24 @@ use crate::vault::types::AccountInput;
 /// Decode a QR code image file.
 /// Supports both standard `otpauth://totp/...` (single account)
 /// and Google Authenticator `otpauth-migration://offline?data=...` (multiple accounts).
-///
+pub fn decode_qr_image(path: &Path) -> Result<Vec<AccountInput>, String> {
+    let img = image::open(path).map_err(|e| format!("Failed to open image: {e}"))?;
+    decode_qr_dynamic_image(&img)
+}
+
+/// Decode a QR code directly from raw in-memory image bytes (clipboard paste, etc.).
+pub fn decode_qr_bytes(bytes: &[u8]) -> Result<Vec<AccountInput>, String> {
+    let img =
+        image::load_from_memory(bytes).map_err(|e| format!("Failed to decode image bytes: {e}"))?;
+    decode_qr_dynamic_image(&img)
+}
+
 /// Uses sequential image preprocessing to handle low-quality photos:
 /// 1. Raw grayscale (rqrr)
 /// 2. 2× nearest-neighbor upscale (rqrr)
 /// 3. 3× Lanczos upscale (rqrr)
 /// 4. quircs on raw + 2× — handles perspective distortion in phone photos
-pub fn decode_qr_image(path: &Path) -> Result<Vec<AccountInput>, String> {
-    let img = image::open(path).map_err(|e| format!("Failed to open image: {e}"))?;
-
+fn decode_qr_dynamic_image(img: &DynamicImage) -> Result<Vec<AccountInput>, String> {
     let luma = img.to_luma8();
     if let Some(content) = try_decode_qr(&luma) {
         return parse_qr_content(&content);
@@ -50,10 +59,9 @@ pub fn decode_qr_image(path: &Path) -> Result<Vec<AccountInput>, String> {
 fn try_decode_qr(luma: &GrayImage) -> Option<String> {
     let mut prepared = rqrr::PreparedImage::prepare(luma.clone());
     let grids = prepared.detect_grids();
-    if grids.is_empty() {
-        return None;
-    }
-    grids[0].decode().ok().map(|(_, content)| content)
+    grids
+        .into_iter()
+        .find_map(|grid| grid.decode().ok().map(|(_, content)| content))
 }
 
 /// Decode via quircs (perspective-correcting decoder).
@@ -72,5 +80,47 @@ fn parse_qr_content(content: &str) -> Result<Vec<AccountInput>, String> {
         parse_migration_uri(content)
     } else {
         parse_otpauth_uri(content).map(|a| vec![a])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::totp::qr::QrCode;
+    use std::io::Cursor;
+
+    #[test]
+    fn decodes_qr_from_in_memory_png_bytes() {
+        let uri = "otpauth://totp/GitHub:octocat?secret=JBSWY3DPEHPK3PXP&issuer=GitHub";
+        let qr = QrCode::encode_bytes(uri.as_bytes()).unwrap();
+        let scale = 4usize;
+        let quiet = 4usize;
+        let dim = (qr.size + quiet * 2) * scale;
+        let mut pixels = vec![255u8; dim * dim];
+        for r in 0..qr.size {
+            for c in 0..qr.size {
+                if qr.modules[r * qr.size + c] {
+                    let y0 = (r + quiet) * scale;
+                    let x0 = (c + quiet) * scale;
+                    for dy in 0..scale {
+                        for dx in 0..scale {
+                            pixels[(y0 + dy) * dim + (x0 + dx)] = 0;
+                        }
+                    }
+                }
+            }
+        }
+        let img = image::DynamicImage::ImageLuma8(
+            GrayImage::from_raw(dim as u32, dim as u32, pixels).unwrap(),
+        );
+        let mut buf = Vec::new();
+        img.write_to(&mut Cursor::new(&mut buf), image::ImageFormat::Png)
+            .unwrap();
+
+        let parsed = decode_qr_bytes(&buf).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].issuer, "GitHub");
+        assert_eq!(parsed[0].account, "octocat");
+        assert_eq!(parsed[0].secret, "JBSWY3DPEHPK3PXP");
     }
 }

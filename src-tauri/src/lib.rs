@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod import;
+mod snap_layout;
 pub mod state;
 pub mod totp;
 pub mod vault;
@@ -14,6 +15,43 @@ use vault::storage::load_vault;
 use commands::account_commands::*;
 use commands::vault_commands::*;
 use commands::workspace_commands::*;
+
+#[cfg(any(windows, test))]
+fn is_portable_windows_exe(exe: &std::path::Path, pkg_name: &str) -> bool {
+    let has_marker = exe
+        .parent()
+        .map(|dir| dir.join(format!("{pkg_name}.portable")))
+        .is_some_and(|marker| marker.is_file());
+    let has_portable_suffix = exe
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.to_ascii_lowercase().ends_with("-portable.exe"));
+    has_marker || has_portable_suffix
+}
+
+/// Returns whether this build supports in-app updates (disabled in debug, non-AppImage Linux, or `.portable` / `-portable.exe` Windows builds).
+#[tauri::command]
+fn supports_in_app_updates() -> bool {
+    if cfg!(debug_assertions) {
+        return false;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if std::env::var_os("APPIMAGE").is_none() {
+            return false;
+        }
+    }
+    #[cfg(windows)]
+    {
+        if std::env::current_exe()
+            .ok()
+            .is_some_and(|exe| is_portable_windows_exe(&exe, env!("CARGO_PKG_NAME")))
+        {
+            return false;
+        }
+    }
+    true
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -36,6 +74,7 @@ pub fn run() {
         .manage(AppState {
             vault: Mutex::new(vault),
         })
+        .manage(snap_layout::SnapLayoutState::default())
         .manage(window_state::WindowStateManager::default())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
@@ -74,8 +113,12 @@ pub fn run() {
             account_reorder,
             account_import_uri,
             account_import_qr,
+            account_import_qr_bytes,
+            account_export_share,
             account_move,
             // Window
+            supports_in_app_updates,
+            snap_layout::set_maximize_button_rect,
             window_state::reset_window_state,
         ])
         .build(tauri::generate_context!())
@@ -87,4 +130,26 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_portable_windows_exe;
+    use std::path::Path;
+
+    #[test]
+    fn portable_windows_suffix_is_detected() {
+        assert!(is_portable_windows_exe(
+            Path::new(r"C:\Apps\LightAuth-0.2.2-windows-x64-portable.exe"),
+            "lightauth"
+        ));
+        assert!(is_portable_windows_exe(
+            Path::new(r"C:\Apps\LightAuth-0.2.2-windows-x64-PORTABLE.EXE"),
+            "lightauth"
+        ));
+        assert!(!is_portable_windows_exe(
+            Path::new(r"C:\Program Files\LightAuth\lightauth.exe"),
+            "lightauth"
+        ));
+    }
 }

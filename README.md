@@ -7,10 +7,11 @@ A lightweight, offline-first desktop 2FA authenticator built with Tauri 2, Rust,
 ## Features
 
 - **Offline-First & Private** — Zero telemetry, zero network requests (except optional updater checks). Secrets never leave your machine.
-- **Plain JSON Vault** — Unencrypted, accessible storage at `%APPDATA%/lightauth/vault.json` (or `~/.config/lightauth/vault.json` on Linux, `~/Library/Application Support/lightauth/vault.json` on macOS).
+- **Plain JSON Vault** — Unencrypted, accessible storage at `%APPDATA%/lightauth/vault.json` (or `~/.local/share/lightauth/vault.json` on Linux, `~/Library/Application Support/lightauth/vault.json` on macOS).
 - **Fast TOTP Generation** — RFC 6238 compliant using Rust's `totp-rs`. Supports SHA1, SHA256, SHA512, 6 or 8 digits, custom periods.
-- **Multiple Workspaces** — Organize 2FA accounts by context (e.g. _Personal_, _Work_, _Crypto_) with live account counters.
-- **Easy Import** — Import via standard `otpauth://` URI, Google Authenticator export QR / URI (`otpauth-migration://`), or QR code image files with automatic multi-resolution enhancement.
+- **Easy Import & Share** — Import via `otpauth://` URI, Google Authenticator migration QR/URI (`otpauth-migration://`), QR image file, clipboard paste (`Ctrl+V`), or drag-and-drop; export individual accounts via scannable QR code or `otpauth://` URI.
+- **Workspaces & Organization** — Organize 2FA accounts by context (e.g. _Personal_, _Work_, _Crypto_) with live account counters and workspace reassignment.
+- **Masked Secrets & Advanced TOTP** — Secrets stay masked behind a reveal toggle during editing/sharing, and manual entry supports custom `SHA1`/`SHA256`/`SHA512`, `6`/`8` digits, and custom periods.
 - **One-Click Copy & Visual Feedback** — Click anywhere on an account card to copy the code. Animated check icon and emerald feedback.
 - **Clipboard Auto-Clear** — Automatically clears 2FA codes from your clipboard after a configurable timer (15s, 30s, 60s, or disabled).
 - **Auto-Update** — silent background update check & download on launch with manual **Restart to update** confirmation, backed by GitHub Releases and cryptographic signatures.
@@ -25,7 +26,7 @@ A lightweight, offline-first desktop 2FA authenticator built with Tauri 2, Rust,
 - **Framework**: [Tauri 2](https://v2.tauri.app/)
 - **Core Backend**: Rust (`totp-rs`, `rqrr`, `image`, `serde_json`)
 - **Frontend**: React 19, TypeScript, Vite, `use-intl`
-- **UI Components**: `@kumix/ui`, Radix UI, Lucide Icons
+- **UI Components**: `@kumix/ui`, Base UI, Lucide Icons
 - **Animations**: Framer Motion
 - **Package Manager**: [Bun](https://bun.sh/)
 
@@ -44,11 +45,11 @@ A lightweight, offline-first desktop 2FA authenticator built with Tauri 2, Rust,
 
 Grab the latest release for your platform from [GitHub Releases](https://github.com/kumixlabs/lightauth/releases):
 
-| Platform                      | Artifact                                          |
-| ----------------------------- | ------------------------------------------------- |
-| Windows                       | `*-setup.exe` (installer, needs WebView2 Runtime) |
-| macOS (Apple Silicon / Intel) | `*.dmg`                                           |
-| Linux                         | `*.AppImage`, `*.deb`                             |
+| Platform                      | Artifact                                                     |
+| ----------------------------- | ------------------------------------------------------------ |
+| Windows                       | `*-setup.exe` (installer), `*-portable.exe` (needs WebView2) |
+| macOS (Apple Silicon / Intel) | `*.dmg`                                                      |
+| Linux                         | `*.AppImage`, `*.deb`                                        |
 
 > macOS builds are ad-hoc signed: on first launch, right-click the app → **Open**.
 

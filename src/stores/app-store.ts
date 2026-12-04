@@ -7,7 +7,9 @@ import { isValidTheme } from "@/hooks/use-theme";
 import {
   accountCreate,
   accountDelete,
+  accountExportShare,
   accountImportQr,
+  accountImportQrBytes,
   accountImportUri,
   accountList,
   accountMove,
@@ -22,10 +24,11 @@ import {
   workspaceList,
   workspaceUpdate,
 } from "@/lib/commands";
-import { isTauri, resetWindowState } from "@/lib/tauri";
+import { isTauri, resetWindowState, supportsInAppUpdates } from "@/lib/tauri";
 import type {
   AccountInput,
   AccountPatch,
+  AccountShare,
   AccountWithCode,
   AppSettings,
   ImportResult,
@@ -55,6 +58,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 let stagedUpdate: Update | null = null;
 let stagedDownloaded = false;
 let updaterInFlight = false;
+const UPDATE_CHECK_TIMEOUT_MS = 15_000;
 
 function setStagedUpdate(next: Update | null, downloaded: boolean) {
   if (stagedUpdate && stagedUpdate !== next) {
@@ -69,9 +73,10 @@ function formatError(err: unknown): string {
 }
 
 async function ensureDownloaded(set: (partial: Partial<AppState>) => void): Promise<Update | null> {
+  if (import.meta.env.DEV) return null;
   let update = stagedUpdate;
   if (!update) {
-    const found = await check();
+    const found = await check({ timeout: UPDATE_CHECK_TIMEOUT_MS });
     if (!found?.available) {
       setStagedUpdate(null, false);
       set({ updateAvailable: null, updatePendingRestart: false });
@@ -111,9 +116,12 @@ interface AppState {
 
   // UI
   settingsOpen: boolean;
+  /** Last app version the post-update toast was acknowledged for; `null` until initialized on first run. */
+  lastNotifiedVersion: string | null;
   addAccountOpen: boolean;
   importUriOpen: boolean;
   editingAccount: AccountWithCode | null;
+  sharingAccount: AccountWithCode | null;
 
   /** Newer release found by `checkForUpdates`. */
   updateAvailable: string | null;
@@ -121,6 +129,8 @@ interface AppState {
   updateProgress: { received: number; total: number | null } | null;
   /** Update downloaded in background waiting explicit user click to install & restart. */
   updatePendingRestart: boolean;
+  /** True when the current platform/package does not support in-app updates (e.g. non-AppImage Linux or `.portable` Windows). */
+  updateUnsupported: boolean;
   updateError: string | null;
 
   // Actions
@@ -145,6 +155,8 @@ interface AppState {
   reorderAccounts: (ids: string[]) => Promise<void>;
   importUri: (uri: string) => Promise<ImportResult>;
   importQr: (path: string) => Promise<ImportResult>;
+  importQrBytes: (bytes: Uint8Array) => Promise<ImportResult>;
+  exportShare: (id: string) => Promise<AccountShare>;
   moveAccount: (id: string, workspaceId: string) => Promise<void>;
 
   // Vault
@@ -154,9 +166,11 @@ interface AppState {
   importWorkspace: (workspaceId: string, path: string) => Promise<ImportResult>;
 
   setSettingsOpen: (open: boolean) => void;
+  setLastNotifiedVersion: (version: string | null) => void;
   setAddAccountOpen: (open: boolean) => void;
   setImportUriOpen: (open: boolean) => void;
   setEditingAccount: (account: AccountWithCode | null) => void;
+  setSharingAccount: (account: AccountWithCode | null) => void;
 
   /** Check for newer release; stages its handle without downloading or installing. */
   checkForUpdates: () => Promise<boolean>;
@@ -175,12 +189,15 @@ export const useStore = create<AppState>()(
       searchQuery: "",
       settings: DEFAULT_SETTINGS,
       settingsOpen: false,
+      lastNotifiedVersion: null,
       addAccountOpen: false,
       importUriOpen: false,
       editingAccount: null,
+      sharingAccount: null,
       updateAvailable: null,
       updateProgress: null,
       updatePendingRestart: false,
+      updateUnsupported: false,
       updateError: null,
 
       loadWorkspaces: async () => {
@@ -274,6 +291,19 @@ export const useStore = create<AppState>()(
         return result;
       },
 
+      importQrBytes: async (bytes) => {
+        const { activeWorkspaceId } = get();
+        if (!activeWorkspaceId) throw new Error("No active workspace");
+        const result = await accountImportQrBytes(activeWorkspaceId, Array.from(bytes));
+        await get().refreshCodes();
+        await get().loadWorkspaces();
+        return result;
+      },
+
+      exportShare: async (id) => {
+        return accountExportShare(id);
+      },
+
       moveAccount: async (id, workspaceId) => {
         await accountMove(id, workspaceId);
         await get().refreshCodes();
@@ -303,30 +333,44 @@ export const useStore = create<AppState>()(
       },
 
       setSettingsOpen: (open) => set({ settingsOpen: open }),
+      setLastNotifiedVersion: (version) => set({ lastNotifiedVersion: version }),
       setAddAccountOpen: (open) => set({ addAccountOpen: open }),
       setImportUriOpen: (open) => set({ importUriOpen: open }),
       setEditingAccount: (account) => set({ editingAccount: account }),
+      setSharingAccount: (account) => set({ sharingAccount: account }),
 
       checkForUpdates: async () => {
-        if (!isTauri()) return false;
-        // Already resolved this launch: skip the duplicate network check.
-        if (stagedUpdate && get().updateAvailable) return true;
-        const update = await check();
-        if (!update?.available) {
-          setStagedUpdate(null, false);
-          set({ updateAvailable: null, updatePendingRestart: false });
+        if (!isTauri() || (!import.meta.env.DEV && !(await supportsInAppUpdates()))) {
+          set({ updateUnsupported: true, updateError: null });
           return false;
         }
-        setStagedUpdate(update, false);
-        set({ updateAvailable: update.version, updateError: null });
+        // Already resolved this launch: skip the duplicate network check.
+        if (stagedUpdate && get().updateAvailable) return true;
+        const update = await check({ timeout: UPDATE_CHECK_TIMEOUT_MS });
+        if (!update?.available) {
+          setStagedUpdate(null, false);
+          set({ updateAvailable: null, updatePendingRestart: false, updateUnsupported: false });
+          return false;
+        }
+        if (import.meta.env.DEV) {
+          // A dev build can inspect available releases without staging an installer.
+          await update.close().catch(() => {});
+        } else {
+          setStagedUpdate(update, false);
+        }
+        set({ updateAvailable: update.version, updateError: null, updateUnsupported: false });
         return true;
       },
 
       downloadUpdate: async () => {
-        if (!isTauri() || updaterInFlight) return;
+        if (!isTauri() || import.meta.env.DEV || updaterInFlight) return;
         updaterInFlight = true;
         try {
-          set({ updateError: null });
+          if (!(await supportsInAppUpdates())) {
+            set({ updateUnsupported: true, updateError: null });
+            return;
+          }
+          set({ updateError: null, updateUnsupported: false });
           await ensureDownloaded(set);
         } catch (e) {
           if (!stagedDownloaded) setStagedUpdate(null, false);
@@ -337,7 +381,7 @@ export const useStore = create<AppState>()(
       },
 
       installUpdate: async () => {
-        if (!isTauri() || updaterInFlight) return;
+        if (!isTauri() || import.meta.env.DEV || updaterInFlight) return;
         updaterInFlight = true;
         try {
           set({ updateError: null });
@@ -358,6 +402,7 @@ export const useStore = create<AppState>()(
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         activeWorkspaceId: state.activeWorkspaceId,
+        lastNotifiedVersion: state.lastNotifiedVersion,
         settings: state.settings,
       }),
       // Deep-merge + validate settings so newer keys keep defaults and unknown
@@ -371,12 +416,17 @@ export const useStore = create<AppState>()(
           typeof p.settings === "object" && p.settings !== null
             ? (p.settings as Partial<Record<keyof AppSettings, unknown>>)
             : {};
+        const lastNotifiedVersion =
+          typeof p.lastNotifiedVersion === "string" || p.lastNotifiedVersion === null
+            ? p.lastNotifiedVersion
+            : current.lastNotifiedVersion;
         return {
           ...current,
           activeWorkspaceId:
             typeof p.activeWorkspaceId === "string" || p.activeWorkspaceId === null
               ? p.activeWorkspaceId
               : current.activeWorkspaceId,
+          lastNotifiedVersion,
           settings: {
             theme: isValidTheme(raw.theme) ? raw.theme : current.settings.theme,
             locale: isValidLocale(raw.locale) ? raw.locale : current.settings.locale,

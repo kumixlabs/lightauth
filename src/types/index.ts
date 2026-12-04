@@ -57,3 +57,9 @@ export interface ImportResult {
   imported: number;
   skipped: number;
 }
+
+export interface AccountShare {
+  uri: string;
+  qr_size: number;
+  qr_modules: boolean[];
+}

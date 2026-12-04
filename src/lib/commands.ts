@@ -4,6 +4,7 @@ import type {
   Account,
   AccountInput,
   AccountPatch,
+  AccountShare,
   AccountWithCode,
   ImportResult,
   Workspace,
@@ -37,5 +38,9 @@ export const accountImportUri = (workspaceId: string, uri: string) =>
   invoke<ImportResult>("account_import_uri", { workspaceId, uri });
 export const accountImportQr = (workspaceId: string, path: string) =>
   invoke<ImportResult>("account_import_qr", { workspaceId, path });
+export const accountImportQrBytes = (workspaceId: string, bytes: number[]) =>
+  invoke<ImportResult>("account_import_qr_bytes", { workspaceId, bytes });
+export const accountExportShare = (id: string) =>
+  invoke<AccountShare>("account_export_share", { id });
 export const accountMove = (id: string, workspaceId: string) =>
   invoke<Account>("account_move", { id, workspaceId });

@@ -2,7 +2,7 @@
 
 **Product:** LightAuth\
 **Tagline:** A lightweight desktop authenticator for secure two-factor authentication.\
-**Status:** Released (`v0.2.1`)\
+**Status:** Released (`v0.2.2`)\
 **Platforms:** Windows, macOS, Linux\
 **Primary Audience:** Developers, power users, and anyone who needs
 TOTP authenticator codes on their desktop without reaching for a phone.
@@ -105,8 +105,8 @@ Explicitly outside the scope:
 
 ## 5.1 Window Size
 
-**Fixed compact width**: 480px default, min 400px, max 560px. Height: 720px
-default, min 560px. The app is intentionally narrow — phone-like proportions
+**Fixed compact width**: 480px default, min 480px, max 560px. Height: 720px
+default, min 720px. The app is intentionally narrow — phone-like proportions
 on desktop for quick glance-and-copy usage.
 
 ## 5.2 Initial Release (0.1.0)

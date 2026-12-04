@@ -70,6 +70,19 @@ pub fn vault_import(path: String, state: State<AppState>) -> Result<ImportResult
                 continue;
             }
         }
+        // Assign a fresh ID if the incoming ID collides with an existing account,
+        // and place it at the end of the target workspace order.
+        if vault.accounts.iter().any(|a| a.id == account.id) {
+            account.id = uuid::Uuid::new_v4().to_string();
+        }
+        let max_order = vault
+            .accounts
+            .iter()
+            .filter(|a| a.workspace_id == account.workspace_id)
+            .map(|a| a.sort_order)
+            .max()
+            .unwrap_or(-1);
+        account.sort_order = max_order + 1;
         vault.accounts.push(account);
         imported += 1;
     }

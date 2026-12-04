@@ -124,10 +124,15 @@ pub fn workspace_export(
         .find(|w| w.id == workspace_id)
         .ok_or("Workspace not found")?;
 
-    let accounts: Vec<WorkspaceAccountExport> = vault
+    let mut ws_accounts: Vec<_> = vault
         .accounts
         .iter()
         .filter(|a| a.workspace_id == workspace_id)
+        .collect();
+    ws_accounts.sort_by_key(|a| a.sort_order);
+
+    let accounts: Vec<WorkspaceAccountExport> = ws_accounts
+        .into_iter()
         .map(|a| WorkspaceAccountExport {
             issuer: a.issuer.clone(),
             account: a.account.clone(),

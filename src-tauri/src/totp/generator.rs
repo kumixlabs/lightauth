@@ -1,5 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::vault::types::Account;
 use data_encoding::BASE32;
 use totp_rs::{Algorithm, TOTP};
 
@@ -8,12 +9,14 @@ pub fn sanitize_secret(secret: &str) -> String {
     secret.split_whitespace().collect::<String>().to_uppercase()
 }
 
-pub fn generate_code(
+fn build_totp(
     secret: &str,
     algorithm: &str,
     digits: u8,
     period: u32,
-) -> Result<(String, u32), String> {
+    issuer: Option<String>,
+    account: String,
+) -> Result<TOTP, String> {
     if period == 0 {
         return Err("Period must be greater than 0".into());
     }
@@ -22,7 +25,6 @@ pub fn generate_code(
     }
 
     let clean_secret = sanitize_secret(secret);
-
     let secret_bytes = BASE32
         .decode(clean_secret.as_bytes())
         .map_err(|e| format!("Invalid Base32 secret: {e}"))?;
@@ -36,15 +38,37 @@ pub fn generate_code(
     // new_unchecked: totp-rs enforces RFC 6238's 128-bit minimum secret,
     // but many services (e.g. GitHub) issue 80-bit seeds. An authenticator
     // must accept whatever the service issued — HMAC handles any key length.
-    let totp = TOTP::new_unchecked(
+    Ok(TOTP::new_unchecked(
         algo,
         digits as usize,
         1,
         period as u64,
         secret_bytes,
-        None,
-        String::new(),
-    );
+        issuer,
+        account,
+    ))
+}
+
+pub fn build_otpauth_uri(account: &Account) -> Result<String, String> {
+    let issuer = (!account.issuer.trim().is_empty()).then(|| account.issuer.clone());
+    let totp = build_totp(
+        &account.secret,
+        &account.algorithm,
+        account.digits,
+        account.period,
+        issuer,
+        account.account.clone(),
+    )?;
+    Ok(totp.get_url())
+}
+
+pub fn generate_code(
+    secret: &str,
+    algorithm: &str,
+    digits: u8,
+    period: u32,
+) -> Result<(String, u32), String> {
+    let totp = build_totp(secret, algorithm, digits, period, None, String::new())?;
 
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -1,0 +1,17 @@
+{
+  "app": {
+    "windows": [
+      {
+        "title": "LightAuth",
+        "width": 480,
+        "height": 720,
+        "minWidth": 480,
+        "minHeight": 720,
+        "maxWidth": 560,
+        "center": true,
+        "resizable": true,
+        "decorations": false
+      }
+    ]
+  }
+}

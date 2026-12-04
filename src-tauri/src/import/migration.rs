@@ -226,7 +226,7 @@ fn read_tag(data: &[u8], pos: usize) -> Result<(u64, u8, usize), String> {
     Ok((field_number, wire_type, new_pos))
 }
 
-/// Skip an unknown field.
+/// Skip an unknown field, bounds-checked.
 fn skip_field(data: &[u8], pos: usize, wire_type: u8) -> Result<usize, String> {
     match wire_type {
         0 => {
@@ -236,18 +236,30 @@ fn skip_field(data: &[u8], pos: usize, wire_type: u8) -> Result<usize, String> {
         }
         1 => {
             // 64-bit
-            Ok(pos + 8)
+            let end = pos.checked_add(8).ok_or("Invalid field length")?;
+            if end > data.len() {
+                return Err("Truncated field".into());
+            }
+            Ok(end)
         }
         2 => {
             // length-delimited
             let (len, new_pos) = read_varint(data, pos)?;
-            new_pos
+            let end = new_pos
                 .checked_add(len as usize)
-                .ok_or_else(|| "Invalid field length".into())
+                .ok_or("Invalid field length")?;
+            if end > data.len() {
+                return Err("Truncated field".into());
+            }
+            Ok(end)
         }
         5 => {
             // 32-bit
-            Ok(pos + 4)
+            let end = pos.checked_add(4).ok_or("Invalid field length")?;
+            if end > data.len() {
+                return Err("Truncated field".into());
+            }
+            Ok(end)
         }
         _ => Err(format!("Unknown wire type {wire_type}")),
     }
@@ -278,5 +290,14 @@ mod tests {
         // Inner: field 1 (secret), len 5, but only 3 bytes remain -> must Err, not panic
         let payload = [0x0Au8, 0x05, 0x0A, 0x05, b'x', b'y', b'z'];
         assert!(parse_migration_payload(&payload).is_err());
+    }
+
+    #[test]
+    fn test_skip_field_bounds_checked() {
+        assert!(skip_field(&[0u8; 4], 0, 1).is_err());
+        assert!(skip_field(&[0u8; 2], 0, 5).is_err());
+        assert!(skip_field(&[10u8, 1, 2], 0, 2).is_err());
+        assert_eq!(skip_field(&[0u8; 8], 0, 1).unwrap(), 8);
+        assert_eq!(skip_field(&[0u8; 4], 0, 5).unwrap(), 4);
     }
 }

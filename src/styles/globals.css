@@ -65,3 +65,10 @@
 .animate-fade-in {
   animation: fade-in 0.15s ease-out;
 }
+
+/* Keep the h-10 custom TitleBar crisp and interactive (drag + window controls)
+   above modal backdrops rendered by @kumix/ui Dialog / AlertDialog portals. */
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"] {
+  top: 2.5rem;
+}

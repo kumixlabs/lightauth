@@ -2,13 +2,14 @@ use std::path::PathBuf;
 
 use tauri::State;
 
-use crate::import::qr::decode_qr_image;
+use crate::import::qr::{decode_qr_bytes, decode_qr_image};
 use crate::import::uri::parse_otpauth_uri;
 use crate::state::AppState;
-use crate::totp::generator::{generate_code, sanitize_secret};
+use crate::totp::generator::{build_otpauth_uri, generate_code, sanitize_secret};
+use crate::totp::qr::QrCode;
 use crate::vault::storage;
 use crate::vault::types::{
-    Account, AccountInput, AccountPatch, AccountWithCode, ImportResult, Vault,
+    Account, AccountInput, AccountPatch, AccountShare, AccountWithCode, ImportResult, Vault,
 };
 
 fn input_to_account(input: AccountInput, workspace_id: &str) -> Account {
@@ -76,7 +77,7 @@ pub fn import_accounts(
             a.workspace_id == workspace_id
                 && a.issuer == input.issuer
                 && a.account == input.account
-                && a.secret.to_uppercase() == input.secret
+                && sanitize_secret(&a.secret) == input.secret
         });
         if is_dup {
             skipped += 1;
@@ -112,10 +113,14 @@ pub fn import_accounts(
 #[tauri::command]
 pub fn account_create(
     workspace_id: String,
-    input: AccountInput,
+    mut input: AccountInput,
     state: State<AppState>,
 ) -> Result<Account, String> {
     let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
+        return Err("Target workspace not found".into());
+    }
+    input.secret = sanitize_secret(&input.secret);
     let max_order = vault
         .accounts
         .iter()
@@ -156,7 +161,8 @@ pub fn account_update(
         (
             patch
                 .secret
-                .clone()
+                .as_deref()
+                .map(sanitize_secret)
                 .unwrap_or_else(|| account.secret.clone()),
             patch
                 .algorithm
@@ -223,6 +229,9 @@ pub fn account_import_uri(
     };
 
     let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
+        return Err("Target workspace not found".into());
+    }
     let result = import_accounts(&mut vault, &workspace_id, inputs);
     storage::save_vault(&vault)?;
     Ok(result)
@@ -236,9 +245,45 @@ pub fn account_import_qr(
 ) -> Result<ImportResult, String> {
     let inputs = decode_qr_image(&PathBuf::from(&path))?;
     let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
+        return Err("Target workspace not found".into());
+    }
     let result = import_accounts(&mut vault, &workspace_id, inputs);
     storage::save_vault(&vault)?;
     Ok(result)
+}
+
+#[tauri::command]
+pub fn account_import_qr_bytes(
+    workspace_id: String,
+    bytes: Vec<u8>,
+    state: State<AppState>,
+) -> Result<ImportResult, String> {
+    let inputs = decode_qr_bytes(&bytes)?;
+    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
+        return Err("Target workspace not found".into());
+    }
+    let result = import_accounts(&mut vault, &workspace_id, inputs);
+    storage::save_vault(&vault)?;
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn account_export_share(id: String, state: State<AppState>) -> Result<AccountShare, String> {
+    let vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let account = vault
+        .accounts
+        .iter()
+        .find(|a| a.id == id)
+        .ok_or("Account not found")?;
+    let uri = build_otpauth_uri(account)?;
+    let qr = QrCode::encode_bytes(uri.as_bytes())?;
+    Ok(AccountShare {
+        uri,
+        qr_size: qr.size,
+        qr_modules: qr.modules,
+    })
 }
 
 #[tauri::command]
@@ -248,12 +293,28 @@ pub fn account_move(
     state: State<AppState>,
 ) -> Result<Account, String> {
     let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
+        return Err("Target workspace not found".into());
+    }
+    if let Some(existing) = vault.accounts.iter().find(|a| a.id == id) {
+        if existing.workspace_id == workspace_id {
+            return Ok(existing.clone());
+        }
+    }
+    let max_order = vault
+        .accounts
+        .iter()
+        .filter(|a| a.workspace_id == workspace_id)
+        .map(|a| a.sort_order)
+        .max()
+        .unwrap_or(-1);
     let account = vault
         .accounts
         .iter_mut()
         .find(|a| a.id == id)
         .ok_or("Account not found")?;
     account.workspace_id = workspace_id;
+    account.sort_order = max_order + 1;
     account.updated_at = chrono::Utc::now().to_rfc3339();
     let result = account.clone();
     storage::save_vault(&vault)?;

@@ -101,6 +101,7 @@ export function SettingsModal() {
     setConfirmReset(false);
     try {
       await resetSettings();
+      setOpen(false);
       toastSuccess({ message: t("resetSuccess") });
     } catch (err) {
       toastError({
@@ -201,7 +202,7 @@ export function SettingsModal() {
               <div className="w-36">
                 <MorphSelect
                   value={settings.locale}
-                  onValueChange={(v) => updateSettings({ locale: v as Locale })}
+                  onValueChange={(v) => v && updateSettings({ locale: v as Locale })}
                 >
                   <MorphSelectTrigger>
                     <MorphSelectValue />
@@ -218,7 +219,7 @@ export function SettingsModal() {
               <div className="w-36">
                 <MorphSelect
                   value={settings.theme}
-                  onValueChange={(v) => updateSettings({ theme: v as Theme })}
+                  onValueChange={(v) => v && updateSettings({ theme: v as Theme })}
                 >
                   <MorphSelectTrigger>
                     <MorphSelectValue />
@@ -241,7 +242,7 @@ export function SettingsModal() {
               <div className="w-24">
                 <MorphSelect
                   value={String(settings.clipboardAutoClear)}
-                  onValueChange={(v) => updateSettings({ clipboardAutoClear: Number(v) })}
+                  onValueChange={(v) => v && updateSettings({ clipboardAutoClear: Number(v) })}
                 >
                   <MorphSelectTrigger>
                     <MorphSelectValue />
@@ -426,6 +427,7 @@ export function SettingsModal() {
 
 function UpdateCheckerRow() {
   const t = useTranslations("Settings");
+  const updaterT = useTranslations("Updater");
   // Local state only covers the manual check; download/install/relaunch go
   // through the store so background download and this row share one guard.
   const [status, setStatus] = useState<"idle" | "checking" | "latest">("idle");
@@ -433,6 +435,7 @@ function UpdateCheckerRow() {
   const updateAvailable = useStore((s) => s.updateAvailable);
   const updateProgress = useStore((s) => s.updateProgress);
   const updatePendingRestart = useStore((s) => s.updatePendingRestart);
+  const updateUnsupported = useStore((s) => s.updateUnsupported);
   const updateError = useStore((s) => s.updateError);
   const checkForUpdates = useStore((s) => s.checkForUpdates);
   const downloadUpdate = useStore((s) => s.downloadUpdate);
@@ -443,7 +446,8 @@ function UpdateCheckerRow() {
     setCheckError(null);
     try {
       const available = await checkForUpdates();
-      setStatus(available ? "idle" : "latest");
+      const unsupported = useStore.getState().updateUnsupported;
+      setStatus(available || unsupported ? "idle" : "latest");
     } catch (err) {
       setStatus("idle");
       setCheckError(err instanceof Error ? err.message : t("checkUpdateFailed"));
@@ -468,9 +472,13 @@ function UpdateCheckerRow() {
             ? t("restartToInstall", { version: updateAvailable })
             : updateAvailable
               ? t("updateAvailable", { version: updateAvailable })
-              : status === "latest"
-                ? t("upToDateStatus")
-                : t("checkGitHubHint")));
+              : updateUnsupported
+                ? import.meta.env.DEV
+                  ? updaterT("notInPackaged")
+                  : updaterT("unsupported")
+                : status === "latest"
+                  ? t("upToDateStatus")
+                  : t("checkGitHubHint")));
 
   return (
     <div className="flex flex-col gap-2 py-3">
@@ -491,7 +499,7 @@ function UpdateCheckerRow() {
           </div>
         </div>
         <div className="shrink-0">
-          {updateAvailable && !busy ? (
+          {updateAvailable && !busy && (!import.meta.env.DEV || updatePendingRestart) ? (
             updatePendingRestart ? (
               <Button size="sm" onClick={() => void installUpdate()} className="gap-1.5">
                 {t("restartToUpdate")}
@@ -500,7 +508,7 @@ function UpdateCheckerRow() {
             ) : (
               <Button size="sm" onClick={() => void downloadUpdate()} className="gap-1.5">
                 <Download className="size-3.5" />
-                {t("downloadTo", { version: updateAvailable })}
+                {updateError ? t("tryAgain") : t("downloadTo", { version: updateAvailable })}
               </Button>
             )
           ) : (

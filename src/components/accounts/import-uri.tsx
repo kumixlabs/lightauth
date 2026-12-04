@@ -90,8 +90,9 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1.5">
-            <Label>{t("label")}</Label>
+            <Label htmlFor="import-uri-input">{t("label")}</Label>
             <Textarea
+              id="import-uri-input"
               placeholder={t("placeholder")}
               value={uris}
               onChange={(e) => setUris(e.target.value)}

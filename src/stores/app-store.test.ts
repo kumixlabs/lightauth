@@ -76,11 +76,19 @@ describe("app-store", () => {
 
     const staleEphemeral = {
       settingsOpen: true,
+      lastNotifiedVersion: "0.2.1",
       settings: { theme: "dark" },
     } as unknown as Parameters<typeof merge>[0];
     const mergedStale = merge(staleEphemeral, useStore.getState());
     expect(mergedStale.settingsOpen).toBe(false);
+    expect(mergedStale.lastNotifiedVersion).toBe("0.2.1");
     expect(mergedStale.settings.theme).toBe("dark");
+
+    const invalidNotified = {
+      lastNotifiedVersion: 123,
+      settings: { theme: "dark" },
+    } as unknown as Parameters<typeof merge>[0];
+    expect(merge(invalidNotified, useStore.getState()).lastNotifiedVersion).toBeNull();
   });
 
   it("resets settings to defaults", async () => {
@@ -128,5 +136,8 @@ describe("app-store", () => {
     useStore.getState().setImportUriOpen(true);
     expect(useStore.getState().importUriOpen).toBe(true);
     useStore.getState().setImportUriOpen(false);
+
+    expect(useStore.getState().sharingAccount).toBeNull();
+    useStore.getState().setSharingAccount(null);
   });
 });

@@ -1,37 +1,57 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { Reorder } from "framer-motion";
-import { Check, Copy, GripVertical, Pencil, Trash2 } from "lucide-react";
+import {
+  ArrowUpDown,
+  Check,
+  Copy,
+  EllipsisVertical,
+  GripVertical,
+  Pencil,
+  QrCode,
+  Trash2,
+} from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { ConfirmDialog } from "@kumix/ui/custom/confirm-dialog";
-import { toastSuccess } from "@kumix/ui/custom/toast";
+import { toastError, toastSuccess } from "@kumix/ui/custom/toast";
 import {
   type SwipeableListItem as SLItem,
   type SwipeAction,
   SwipeableList,
 } from "@kumix/ui/motion/swipeable-list";
 import { Button } from "@kumix/ui/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@kumix/ui/ui/dropdown-menu";
 import { CountdownRing } from "@/components/shared/countdown-ring";
 import { formatCode, issuerInitial } from "@/lib/format";
 import { useStore } from "@/stores/app-store";
 import type { AccountWithCode } from "@/types";
 
 const LONG_PRESS_MS = 500;
+const MENU_ITEM_CLASS = "gap-2.5 rounded-lg px-2.5 py-2 [&_svg]:text-muted-foreground";
 
 export function AccountList() {
   const accounts = useStore((s) => s.accounts);
   const searchQuery = useStore((s) => s.searchQuery);
   const setEditingAccount = useStore((s) => s.setEditingAccount);
+  const setSharingAccount = useStore((s) => s.setSharingAccount);
   const deleteAccount = useStore((s) => s.deleteAccount);
   const reorderAccounts = useStore((s) => s.reorderAccounts);
   const t = useTranslations("AccountList");
+  const appT = useTranslations("App");
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
   const [reorderIds, setReorderIds] = useState<string[]>([]);
   const [accountToDelete, setAccountToDelete] = useState<AccountWithCode | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -44,7 +64,8 @@ export function AccountList() {
       }
       setCopiedId(id);
       toastSuccess({ message: t("codeCopied") });
-      setTimeout(() => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => {
         setCopiedId((curr) => (curr === id ? null : curr));
       }, 1500);
 
@@ -84,10 +105,16 @@ export function AccountList() {
 
   // Save reorder
   const saveReorder = useCallback(async () => {
-    await reorderAccounts(reorderIds);
-    setReordering(false);
-    toastSuccess({ message: t("orderSaved") });
-  }, [reorderIds, reorderAccounts, t]);
+    try {
+      await reorderAccounts(reorderIds);
+      setReordering(false);
+      toastSuccess({ message: t("orderSaved") });
+    } catch (err) {
+      toastError({
+        message: appT("commandFailed", { error: err instanceof Error ? err.message : String(err) }),
+      });
+    }
+  }, [reorderIds, reorderAccounts, t, appT]);
 
   // Cancel on Escape
   useEffect(() => {
@@ -144,9 +171,10 @@ export function AccountList() {
     [cancelLongPress],
   );
 
-  // Cleanup auto-clear timer on unmount
+  // Cleanup copied & auto-clear timers on unmount
   useEffect(() => {
     return () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
       if (clearTimer.current) clearTimeout(clearTimer.current);
     };
   }, []);
@@ -183,7 +211,7 @@ export function AccountList() {
 
   if (accounts.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+      <div className="mx-auto flex w-full max-w-120 flex-1 flex-col items-center justify-center p-8 text-center">
         <div className="bg-muted flex size-12 items-center justify-center rounded-full">
           <Copy className="text-muted-foreground size-6" />
         </div>
@@ -195,7 +223,7 @@ export function AccountList() {
 
   if (filteredAccounts.length === 0) {
     return (
-      <div className="text-muted-foreground flex flex-1 items-center justify-center p-8 text-center text-sm">
+      <div className="text-muted-foreground mx-auto flex w-full max-w-120 flex-1 items-center justify-center p-8 text-center text-sm">
         {t("noMatches", { query: searchQuery })}
       </div>
     );
@@ -205,15 +233,17 @@ export function AccountList() {
   if (reordering) {
     return (
       <div className="flex flex-1 flex-col overflow-hidden">
-        <div className="border-border bg-accent/50 flex items-center justify-between border-b px-4 py-2">
-          <span className="text-muted-foreground text-xs font-medium">{t("dragToReorder")}</span>
-          <div className="flex gap-1.5">
-            <Button size="xs" variant="ghost" onClick={() => setReordering(false)}>
-              {t("cancel")}
-            </Button>
-            <Button size="xs" onClick={saveReorder}>
-              {t("done")}
-            </Button>
+        <div className="border-border bg-accent/50 border-b">
+          <div className="mx-auto flex w-full max-w-120 items-center justify-between px-4 py-2">
+            <span className="text-muted-foreground text-xs font-medium">{t("dragToReorder")}</span>
+            <div className="flex gap-1.5">
+              <Button size="xs" variant="ghost" onClick={() => setReordering(false)}>
+                {t("cancel")}
+              </Button>
+              <Button size="xs" onClick={saveReorder}>
+                {t("done")}
+              </Button>
+            </div>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto overscroll-none px-3 py-2">
@@ -221,7 +251,7 @@ export function AccountList() {
             axis="y"
             values={reorderIds}
             onReorder={setReorderIds}
-            className="space-y-2"
+            className="mx-auto w-full max-w-120 space-y-2"
           >
             {reorderIds.map((id) => {
               const a = accounts.find((acc) => acc.id === id);
@@ -255,54 +285,103 @@ export function AccountList() {
     return {
       id: a.id,
       content: (
-        <div
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 select-none"
-          onClick={() => handleCopy(a.id, a.code)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") handleCopy(a.id, a.code);
-          }}
-          role="button"
-          tabIndex={0}
-        >
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <div
-            className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors ${
-              isCopied
-                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                : "bg-primary/10 text-primary"
-            }`}
+            className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 select-none"
+            onClick={() => void handleCopy(a.id, a.code)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                void handleCopy(a.id, a.code);
+              }
+            }}
+            role="button"
+            tabIndex={0}
           >
-            {isCopied ? <Check className="size-4" /> : issuerInitial(a.issuer)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-foreground truncate text-sm font-medium">{a.issuer}</p>
-            <p className="text-muted-foreground truncate text-xs">{a.account}</p>
-          </div>
-          <div
-            className="flex shrink-0 items-center gap-2"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-            role="presentation"
-          >
-            <button
-              type="button"
-              className={`cursor-pointer font-mono text-base font-bold tracking-wider tabular-nums transition-colors ${
-                isCopied ? "text-emerald-600 dark:text-emerald-400" : "hover:text-primary"
+            <div
+              className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors ${
+                isCopied
+                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                  : "bg-primary/10 text-primary"
               }`}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleCopy(a.id, a.code);
-              }}
             >
-              {isCopied ? (
-                <span className="flex items-center gap-1">
-                  <Check className="size-3.5" />
-                  {t("copied")}
-                </span>
-              ) : (
-                formatCode(a.code)
-              )}
-            </button>
-            <CountdownRing secondsRemaining={a.seconds_remaining} period={a.period} size={20} />
+              {isCopied ? <Check className="size-4" /> : issuerInitial(a.issuer)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-foreground truncate text-sm font-medium">{a.issuer}</p>
+              <p className="text-muted-foreground truncate text-xs">{a.account}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span
+                className={`font-mono text-base font-bold tracking-wider tabular-nums transition-colors ${
+                  isCopied ? "text-emerald-600 dark:text-emerald-400" : "group-hover:text-primary"
+                }`}
+              >
+                {isCopied ? (
+                  <span className="flex items-center gap-1">
+                    <Check className="size-3.5" />
+                    {t("copied")}
+                  </span>
+                ) : (
+                  formatCode(a.code)
+                )}
+              </span>
+              <CountdownRing secondsRemaining={a.seconds_remaining} period={a.period} size={20} />
+            </div>
+          </div>
+
+          <div onPointerDown={(e) => e.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t("actions")}
+                    title={t("actions")}
+                    className="text-muted-foreground/70 hover:text-foreground shrink-0"
+                  />
+                }
+              >
+                <EllipsisVertical className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                sideOffset={4}
+                className="w-42! rounded-xl p-1.5 shadow-lg"
+              >
+                <DropdownMenuItem
+                  className={MENU_ITEM_CLASS}
+                  onClick={() => void handleCopy(a.id, a.code)}
+                >
+                  <Copy className="size-4" />
+                  <span>{t("copy")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem className={MENU_ITEM_CLASS} onClick={() => setSharingAccount(a)}>
+                  <QrCode className="size-4" />
+                  <span>{t("share")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem className={MENU_ITEM_CLASS} onClick={() => setEditingAccount(a)}>
+                  <Pencil className="size-4" />
+                  <span>{t("edit")}</span>
+                </DropdownMenuItem>
+                {accounts.length > 1 && !searchQuery && (
+                  <DropdownMenuItem className={MENU_ITEM_CLASS} onClick={enterReorder}>
+                    <ArrowUpDown className="size-4" />
+                    <span>{t("reorder")}</span>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator className="my-1" />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive gap-2.5 rounded-lg px-2.5 py-2"
+                  onClick={() => setAccountToDelete(a)}
+                >
+                  <Trash2 className="size-4" />
+                  <span>{t("delete")}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       ),
@@ -322,12 +401,22 @@ export function AccountList() {
         onPointerCancel={cancelLongPress}
         onScroll={cancelLongPress}
       >
-        <SwipeableList
-          items={items}
-          onAction={handleAction}
-          closeOnAction
-          classNames={{ surface: "!cursor-default bg-card shadow-sm dark:shadow-none min-h-auto" }}
-        />
+        <div className="mx-auto w-full max-w-120">
+          <SwipeableList
+            items={items}
+            onAction={handleAction}
+            closeOnAction
+            labels={{ showActions: t("showActions"), actionsFor: t("actionsFor") }}
+            classNames={{
+              surface: "!cursor-default bg-card shadow-sm dark:shadow-none min-h-auto",
+            }}
+          />
+          {!searchQuery && (
+            <p className="text-muted-foreground/75 pt-2 pb-1 text-center text-[11px]">
+              {t("gestureHint")}
+            </p>
+          )}
+        </div>
       </div>
 
       <ConfirmDialog
@@ -341,10 +430,17 @@ export function AccountList() {
         confirmText={t("delete")}
         cancelText={t("cancel")}
         onConfirm={async () => {
-          if (accountToDelete) {
+          if (!accountToDelete) return;
+          try {
             await deleteAccount(accountToDelete.id);
             toastSuccess({ message: t("deleted") });
             setAccountToDelete(null);
+          } catch (err) {
+            toastError({
+              message: appT("commandFailed", {
+                error: err instanceof Error ? err.message : String(err),
+              }),
+            });
           }
         }}
       />

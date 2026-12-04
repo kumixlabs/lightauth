@@ -4,7 +4,14 @@
     "mode": {
       "light": "Light",
       "dark": "Dark",
-      "system": "System"
+      "system": "System",
+      "cycle": "Theme: {current} (click for {next})"
+    },
+    "window": {
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore",
+      "close": "Close"
     },
     "addAccount": "Add Account",
     "manualEntry": "Manual Entry",
@@ -14,6 +21,8 @@
     "importingHint": "Decoding QR and importing accounts",
     "qrImported": "Imported {imported} account(s), skipped {skipped}",
     "qrImportFailed": "QR import failed: {error}",
+    "dropQrOverlay": "Drop QR image to import",
+    "dropQrUnsupported": "Drop a PNG, JPG, BMP, or WEBP image containing a QR code.",
     "commandFailed": "Action failed: {error}"
   },
   "ErrorBoundary": {
@@ -22,8 +31,12 @@
     "reload": "Reload app"
   },
   "Header": {
-    "settings": "Settings",
-    "settingsTooltip": "Settings (Ctrl+,)",
+    "menu": {
+      "label": "Menu",
+      "settings": "App settings",
+      "checkUpdates": "Check updates",
+      "about": "About app"
+    },
     "restartToUpdate": "Restart to update",
     "restartToUpdateTooltip": "Install v{version} and restart",
     "newWorkspace": "New Workspace",
@@ -49,6 +62,14 @@
     "secret": "Secret (Base32) *",
     "secretReadonly": "Secret (Base32) (read-only)",
     "secretPlaceholder": "JBSWY3DPEHPK3PXP",
+    "showSecret": "Show secret",
+    "hideSecret": "Hide secret",
+    "workspace": "Workspace",
+    "advancedOptions": "Advanced options",
+    "algorithm": "Algorithm",
+    "digits": "Digits",
+    "period": "Period (s)",
+    "invalidPeriod": "Period must be between 5 and 300 seconds",
     "issuerSecretRequired": "Issuer and secret are required",
     "cancel": "Cancel",
     "saving": "Saving...",
@@ -77,12 +98,43 @@
     "cancel": "Cancel",
     "done": "Done",
     "copy": "Copy",
+    "share": "Show QR / URI",
     "edit": "Edit",
+    "reorder": "Reorder",
     "delete": "Delete",
+    "actions": "Account actions",
+    "showActions": "Show actions",
+    "actionsFor": "Account actions",
+    "gestureHint": "Click code to copy • Swipe or hold card to edit & reorder",
     "copied": "Copied",
     "deleteTitle": "Delete Account",
     "deleteDescription": "Delete \"{issuer} - {account}\"? This action cannot be undone.",
     "deleted": "Account deleted"
+  },
+  "ShareAccount": {
+    "title": "Export Account",
+    "loading": "Generating QR code...",
+    "loadFailed": "Failed to load export data: {error}",
+    "qrAlt": "QR code for {issuer}",
+    "uriLabel": "otpauth:// URI",
+    "copyUri": "Copy URI",
+    "uriCopied": "URI copied!",
+    "showUri": "Show URI",
+    "hideUri": "Hide URI",
+    "privacyHint": "Anyone who scans this QR or reads the URI gets your 2FA secret.",
+    "close": "Close"
+  },
+  "About": {
+    "description": "A lightweight desktop authenticator for secure two-factor authentication.",
+    "version": "Version {version}",
+    "versionDate": "Version dated {date}",
+    "rights": "© {year} <strong>{author}</strong>. All rights reserved."
+  },
+  "Updater": {
+    "updated": "Updated to v{version}.",
+    "desktopOnly": "Update checks are available in the desktop app.",
+    "notInPackaged": "Updates are only available in the packaged app.",
+    "unsupported": "This build uses manual updates."
   },
   "Settings": {
     "title": "Settings",
@@ -128,6 +180,7 @@
     "checkUpdateFailed": "Failed to check for updates",
     "restartToUpdate": "Restart to update",
     "downloadTo": "Download v{version}",
+    "tryAgain": "Try again",
     "checking": "Checking...",
     "updating": "Updating...",
     "upToDate": "Up to date",

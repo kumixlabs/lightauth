@@ -4,7 +4,14 @@
     "mode": {
       "light": "Terang",
       "dark": "Gelap",
-      "system": "Sistem"
+      "system": "Sistem",
+      "cycle": "Tema: {current} (klik untuk {next})"
+    },
+    "window": {
+      "minimize": "Perkecil",
+      "maximize": "Perbesar",
+      "restore": "Pulihkan",
+      "close": "Tutup"
     },
     "addAccount": "Tambah Akun",
     "manualEntry": "Input Manual",
@@ -14,6 +21,8 @@
     "importingHint": "Mendekode QR dan mengimpor akun",
     "qrImported": "{imported} akun diimpor, {skipped} dilewati",
     "qrImportFailed": "Impor QR gagal: {error}",
+    "dropQrOverlay": "Lepaskan gambar QR untuk impor",
+    "dropQrUnsupported": "Lepaskan gambar PNG, JPG, BMP, atau WEBP berisi kode QR.",
     "commandFailed": "Tindakan gagal: {error}"
   },
   "ErrorBoundary": {
@@ -22,8 +31,12 @@
     "reload": "Muat ulang"
   },
   "Header": {
-    "settings": "Pengaturan",
-    "settingsTooltip": "Pengaturan (Ctrl+,)",
+    "menu": {
+      "label": "Menu",
+      "settings": "Setelan aplikasi",
+      "checkUpdates": "Periksa pembaruan",
+      "about": "Tentang aplikasi"
+    },
     "restartToUpdate": "Mulai ulang untuk memperbarui",
     "restartToUpdateTooltip": "Pasang v{version} lalu mulai ulang",
     "newWorkspace": "Ruang Kerja Baru",
@@ -49,6 +62,14 @@
     "secret": "Rahasia (Base32) *",
     "secretReadonly": "Rahasia (Base32) (hanya-baca)",
     "secretPlaceholder": "JBSWY3DPEHPK3PXP",
+    "showSecret": "Tampilkan rahasia",
+    "hideSecret": "Sembunyikan rahasia",
+    "workspace": "Ruang Kerja",
+    "advancedOptions": "Opsi lanjutan",
+    "algorithm": "Algoritma",
+    "digits": "Digit",
+    "period": "Periode (dtk)",
+    "invalidPeriod": "Periode harus antara 5 dan 300 detik",
     "issuerSecretRequired": "Penerbit dan rahasia wajib diisi",
     "cancel": "Batal",
     "saving": "Menyimpan...",
@@ -77,12 +98,43 @@
     "cancel": "Batal",
     "done": "Selesai",
     "copy": "Salin",
+    "share": "Tampilkan QR / URI",
     "edit": "Edit",
+    "reorder": "Urutkan",
     "delete": "Hapus",
+    "actions": "Tindakan akun",
+    "showActions": "Tampilkan tindakan",
+    "actionsFor": "Tindakan akun",
+    "gestureHint": "Klik kode untuk salin • Geser atau tahan kartu untuk edit & urutkan",
     "copied": "Disalin",
     "deleteTitle": "Hapus Akun",
     "deleteDescription": "Hapus \"{issuer} - {account}\"? Tindakan ini tidak dapat dibatalkan.",
     "deleted": "Akun dihapus"
+  },
+  "ShareAccount": {
+    "title": "Ekspor Akun",
+    "loading": "Membuat kode QR...",
+    "loadFailed": "Gagal memuat data ekspor: {error}",
+    "qrAlt": "Kode QR untuk {issuer}",
+    "uriLabel": "URI otpauth://",
+    "copyUri": "Salin URI",
+    "uriCopied": "URI disalin!",
+    "showUri": "Tampilkan URI",
+    "hideUri": "Sembunyikan URI",
+    "privacyHint": "Siapa pun yang memindai QR ini atau membaca URI ini mendapatkan rahasia 2FA Anda.",
+    "close": "Tutup"
+  },
+  "About": {
+    "description": "Aplikasi autentikator desktop ringan untuk autentikasi dua faktor yang aman.",
+    "version": "Versi {version}",
+    "versionDate": "Versi bertanggal {date}",
+    "rights": "© {year} <strong>{author}</strong>. Hak cipta dilindungi."
+  },
+  "Updater": {
+    "updated": "Berhasil diperbarui ke v{version}.",
+    "desktopOnly": "Pemeriksaan pembaruan hanya tersedia di aplikasi desktop.",
+    "notInPackaged": "Pembaruan hanya tersedia di aplikasi terpaket.",
+    "unsupported": "Build ini menggunakan pembaruan manual."
   },
   "Settings": {
     "title": "Pengaturan",
@@ -128,6 +180,7 @@
     "checkUpdateFailed": "Gagal memeriksa pembaruan",
     "restartToUpdate": "Mulai ulang untuk memperbarui",
     "downloadTo": "Unduh v{version}",
+    "tryAgain": "Coba lagi",
     "checking": "Memeriksa...",
     "updating": "Memperbarui...",
     "upToDate": "Sudah terbaru",
