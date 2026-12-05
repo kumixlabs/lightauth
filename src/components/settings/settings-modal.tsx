@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -30,9 +29,10 @@ import {
 } from "@kumix/ui/motion/select-morph";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@kumix/ui/motion/tooltip";
 import { Button } from "@kumix/ui/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@kumix/ui/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@kumix/ui/ui/dialog";
 import { Input } from "@kumix/ui/ui/input";
 import { formatBytes } from "@/lib/format";
+import { openFileDialog, saveFileDialog } from "@/lib/tauri";
 import { useStore } from "@/stores/app-store";
 import type { Locale, Theme, Workspace } from "@/types";
 
@@ -95,6 +95,7 @@ export function SettingsModal() {
   const [editingWs, setEditingWs] = useState<Workspace | null>(null);
   const [workspaceToDelete, setWorkspaceToDelete] = useState<Workspace | null>(null);
   const [editName, setEditName] = useState("");
+  const editCancelledRef = useRef(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
   const handleReset = async () => {
@@ -111,6 +112,11 @@ export function SettingsModal() {
   };
 
   const handleSaveEdit = async () => {
+    if (editCancelledRef.current) {
+      editCancelledRef.current = false;
+      setEditingWs(null);
+      return;
+    }
     const ws = editingWs;
     setEditingWs(null);
     if (!ws || !editName.trim() || editName.trim() === ws.name) return;
@@ -128,7 +134,7 @@ export function SettingsModal() {
     t("importedSkipped", { imported: r.imported, skipped: r.skipped });
 
   const handleExportVault = async () => {
-    const path = await saveDialog({
+    const path = await saveFileDialog({
       defaultPath: `lightauth-vault-${today()}.json`,
       filters: JSON_FILTER,
     });
@@ -142,10 +148,10 @@ export function SettingsModal() {
   };
 
   const handleImportVault = async () => {
-    const path = await openDialog({ filters: JSON_FILTER, multiple: false });
+    const path = await openFileDialog({ filters: JSON_FILTER });
     if (!path) return;
     try {
-      toastSuccess({ message: importMsg(await importVault(path as string)) });
+      toastSuccess({ message: importMsg(await importVault(path)) });
     } catch (err) {
       toastError({ message: t("vaultImportFailed", { error: String(err) }) });
     }
@@ -153,8 +159,12 @@ export function SettingsModal() {
 
   const handleExportWorkspace = async () => {
     if (!activeWorkspace) return;
-    const slug = activeWorkspace.name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
-    const path = await saveDialog({
+    const rawSlug = activeWorkspace.name
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const slug = rawSlug || "workspace";
+    const path = await saveFileDialog({
       defaultPath: `lightauth-${slug}-${today()}.json`,
       filters: JSON_FILTER,
     });
@@ -169,11 +179,11 @@ export function SettingsModal() {
 
   const handleImportWorkspace = async () => {
     if (!activeWorkspace) return;
-    const path = await openDialog({ filters: JSON_FILTER, multiple: false });
+    const path = await openFileDialog({ filters: JSON_FILTER });
     if (!path) return;
     try {
       toastSuccess({
-        message: importMsg(await importWorkspace(activeWorkspace.id, path as string)),
+        message: importMsg(await importWorkspace(activeWorkspace.id, path)),
       });
     } catch (err) {
       toastError({ message: t("workspaceImportFailed", { error: String(err) }) });
@@ -188,6 +198,7 @@ export function SettingsModal() {
           className="border-border w-110 max-w-[92vw] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[92vw]"
         >
           <DialogTitle className="sr-only">{t("title")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("description")}</DialogDescription>
           <div className="border-border flex min-w-0 items-center gap-2 border-b px-5 py-4 pr-12">
             <Settings className="text-muted-foreground size-5 shrink-0" />
             <div className="min-w-0">
@@ -277,6 +288,14 @@ export function SettingsModal() {
                         onChange={(e) => setEditName(e.target.value)}
                         className="h-7 text-sm"
                         autoFocus
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            editCancelledRef.current = true;
+                            setEditingWs(null);
+                          }
+                        }}
                         onBlur={() => void handleSaveEdit()}
                       />
                     </form>
@@ -295,6 +314,7 @@ export function SettingsModal() {
                             className="size-6"
                             aria-label={t("renameWorkspace")}
                             onClick={() => {
+                              editCancelledRef.current = false;
                               setEditingWs(ws);
                               setEditName(ws.name);
                             }}
@@ -419,7 +439,7 @@ export function SettingsModal() {
         description={t("resetDialogDescription")}
         confirmText={t("resetDialogConfirm")}
         cancelText={t("resetDialogCancel")}
-        onConfirm={handleReset}
+        onConfirm={() => void handleReset()}
       />
     </>
   );
@@ -428,9 +448,10 @@ export function SettingsModal() {
 function UpdateCheckerRow() {
   const t = useTranslations("Settings");
   const updaterT = useTranslations("Updater");
-  // Local state only covers the manual check; download/install/relaunch go
-  // through the store so background download and this row share one guard.
+  // Local state covers only the manual check and install trigger; download/install
+  // go through the store so background download and this row share one guard.
   const [status, setStatus] = useState<"idle" | "checking" | "latest">("idle");
+  const [installing, setInstalling] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const updateAvailable = useStore((s) => s.updateAvailable);
   const updateProgress = useStore((s) => s.updateProgress);
@@ -440,6 +461,16 @@ function UpdateCheckerRow() {
   const checkForUpdates = useStore((s) => s.checkForUpdates);
   const downloadUpdate = useStore((s) => s.downloadUpdate);
   const installUpdate = useStore((s) => s.installUpdate);
+
+  const handleInstallUpdate = async () => {
+    if (installing) return;
+    setInstalling(true);
+    try {
+      await installUpdate();
+    } finally {
+      setInstalling(false);
+    }
+  };
 
   const handleCheckUpdate = async () => {
     setStatus("checking");
@@ -455,7 +486,8 @@ function UpdateCheckerRow() {
   };
 
   const formattedUpdateError = updateError ? t("updateFailed", { error: updateError }) : null;
-  const busy = !!updateProgress;
+  const downloading = !!updateProgress;
+  const busy = installing || downloading;
   const statusText =
     status === "checking"
       ? t("checkingUpdates")
@@ -490,8 +522,8 @@ function UpdateCheckerRow() {
           <div className="min-w-0">
             <p className="text-sm font-medium">{t("appVersion", { version: __APP_VERSION__ })}</p>
             <p
-              className={`text-muted-foreground text-xs ${
-                checkError || updateError ? "text-destructive" : ""
+              className={`text-xs ${
+                checkError || updateError ? "text-destructive" : "text-muted-foreground"
               }`}
             >
               {statusText}
@@ -499,11 +531,25 @@ function UpdateCheckerRow() {
           </div>
         </div>
         <div className="shrink-0">
-          {updateAvailable && !busy && (!import.meta.env.DEV || updatePendingRestart) ? (
+          {updateAvailable && !downloading && (!import.meta.env.DEV || updatePendingRestart) ? (
             updatePendingRestart ? (
-              <Button size="sm" onClick={() => void installUpdate()} className="gap-1.5">
-                {t("restartToUpdate")}
-                <ArrowRight className="size-3.5" />
+              <Button
+                size="sm"
+                disabled={installing}
+                onClick={() => void handleInstallUpdate()}
+                className="gap-1.5"
+              >
+                {installing ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    {t("updating")}
+                  </>
+                ) : (
+                  <>
+                    {t("restartToUpdate")}
+                    <ArrowRight className="size-3.5" />
+                  </>
+                )}
               </Button>
             ) : (
               <Button size="sm" onClick={() => void downloadUpdate()} className="gap-1.5">

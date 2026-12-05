@@ -33,6 +33,7 @@ export function SearchBar() {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 className="absolute top-1/2 right-1.5 size-6 -translate-y-1/2"

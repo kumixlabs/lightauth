@@ -40,11 +40,13 @@ fn decode_qr_dynamic_image(img: &DynamicImage) -> Result<Vec<AccountInput>, Stri
         return parse_qr_content(&content);
     }
 
-    let upscale_3x = img
-        .resize(w * 3, h * 3, image::imageops::FilterType::Lanczos3)
-        .to_luma8();
-    if let Some(content) = try_decode_qr(&upscale_3x) {
-        return parse_qr_content(&content);
+    if (w as u64).saturating_mul(h as u64) <= 4_000_000 {
+        let upscale_3x = img
+            .resize(w * 3, h * 3, image::imageops::FilterType::Lanczos3)
+            .to_luma8();
+        if let Some(content) = try_decode_qr(&upscale_3x) {
+            return parse_qr_content(&content);
+        }
     }
 
     // Last resort: quircs does per-grid perspective correction, which rescues
@@ -76,6 +78,7 @@ fn quircs_decode(luma: &GrayImage) -> Option<String> {
 }
 
 fn parse_qr_content(content: &str) -> Result<Vec<AccountInput>, String> {
+    let content = content.trim();
     if content.starts_with("otpauth-migration://") {
         parse_migration_uri(content)
     } else {

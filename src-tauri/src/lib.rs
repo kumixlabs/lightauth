@@ -9,6 +9,7 @@ pub mod window_state;
 use tauri::Manager;
 
 use state::AppState;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use vault::storage::load_vault;
 
@@ -62,9 +63,7 @@ pub fn run() {
         // instead of spawning a duplicate.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
+                window_state::focus_window(&window);
             }
         }))
         .plugin(tauri_plugin_dialog::init())
@@ -93,6 +92,16 @@ pub fn run() {
             }
 
             Ok(())
+        })
+        .on_page_load(|webview, payload| {
+            static INITIAL_FOCUS: AtomicBool = AtomicBool::new(false);
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
+                && !INITIAL_FOCUS.swap(true, Ordering::SeqCst)
+            {
+                if let Some(window) = webview.app_handle().get_webview_window(webview.label()) {
+                    window_state::focus_window(&window);
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             // Vault
@@ -123,12 +132,18 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building Tauri application")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(|app, event| match event {
+            tauri::RunEvent::Ready => {
+                if let Some(window) = app.get_webview_window("main") {
+                    window_state::focus_window(&window);
+                }
+            }
+            tauri::RunEvent::Exit => {
                 if let Some(window) = app.get_webview_window("main") {
                     window_state::update_window_geometry(&window, true);
                 }
             }
+            _ => {}
         });
 }
 
@@ -140,16 +155,27 @@ mod tests {
     #[test]
     fn portable_windows_suffix_is_detected() {
         assert!(is_portable_windows_exe(
-            Path::new(r"C:\Apps\LightAuth-0.2.2-windows-x64-portable.exe"),
-            "lightauth"
+            Path::new(r"C:\Apps\LightAuth-0.2.3-windows-x64-portable.exe"),
+            env!("CARGO_PKG_NAME")
         ));
         assert!(is_portable_windows_exe(
-            Path::new(r"C:\Apps\LightAuth-0.2.2-windows-x64-PORTABLE.EXE"),
-            "lightauth"
+            Path::new(r"C:\Apps\LightAuth-0.2.3-windows-x64-PORTABLE.EXE"),
+            env!("CARGO_PKG_NAME")
         ));
         assert!(!is_portable_windows_exe(
             Path::new(r"C:\Program Files\LightAuth\lightauth.exe"),
-            "lightauth"
+            env!("CARGO_PKG_NAME")
         ));
+
+        let temp_dir =
+            std::env::temp_dir().join(format!("lightauth-portable-test-{}", std::process::id()));
+        std::fs::create_dir_all(&temp_dir).unwrap();
+        let marker = temp_dir.join(format!("{}.portable", env!("CARGO_PKG_NAME")));
+        std::fs::write(&marker, b"").unwrap();
+        assert!(is_portable_windows_exe(
+            &temp_dir.join("LightAuth.exe"),
+            env!("CARGO_PKG_NAME")
+        ));
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

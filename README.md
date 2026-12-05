@@ -24,7 +24,7 @@ A lightweight, offline-first desktop 2FA authenticator built with Tauri 2, Rust,
 ## Tech Stack
 
 - **Framework**: [Tauri 2](https://v2.tauri.app/)
-- **Core Backend**: Rust (`totp-rs`, `rqrr`, `image`, `serde_json`)
+- **Core Backend**: Rust (`totp-rs`, `rqrr`, `quircs`, `image`, `data-encoding`, `serde_json`)
 - **Frontend**: React 19, TypeScript, Vite, `use-intl`
 - **UI Components**: `@kumix/ui`, Base UI, Lucide Icons
 - **Animations**: Framer Motion
@@ -32,14 +32,16 @@ A lightweight, offline-first desktop 2FA authenticator built with Tauri 2, Rust,
 
 ## Keyboard Shortcuts
 
-| Shortcut                | Action                            |
-| ----------------------- | --------------------------------- |
-| `Ctrl + N`              | Add new account manually          |
-| `Ctrl + I`              | Import `otpauth://` URI           |
-| `Ctrl + F` / `Ctrl + K` | Focus account search bar          |
-| `Ctrl + ,`              | Open Settings modal               |
-| `Ctrl + 1` .. `9`       | Switch between workspaces         |
-| `Esc`                   | Exit reorder mode or close modals |
+| Shortcut                | Action                                    |
+| ----------------------- | ----------------------------------------- |
+| `Ctrl + N`              | Add new account manually                  |
+| `Ctrl + I`              | Import `otpauth://` URI                   |
+| `Ctrl + V`              | Import QR code image from clipboard       |
+| `Ctrl + F` / `Ctrl + K` | Focus account search bar                  |
+| `Ctrl + ,`              | Open Settings modal                       |
+| `Ctrl + 1` .. `9`       | Switch between workspaces                 |
+| `Enter` / `Space`       | Copy focused account code                 |
+| `Esc`                   | Exit reorder mode, clear search, or close |
 
 ## Download
 

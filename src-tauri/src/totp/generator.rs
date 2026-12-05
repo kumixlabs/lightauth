@@ -1,7 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::vault::types::Account;
-use data_encoding::BASE32;
+use data_encoding::{BASE32, BASE32_NOPAD};
 use totp_rs::{Algorithm, TOTP};
 
 /// Strip all whitespace + uppercase. Every secret entering the vault must go through this.
@@ -25,14 +25,26 @@ fn build_totp(
     }
 
     let clean_secret = sanitize_secret(secret);
-    let secret_bytes = BASE32
+    if clean_secret.is_empty() {
+        return Err("Secret cannot be empty".into());
+    }
+    let encoding = if clean_secret.contains('=') {
+        BASE32
+    } else {
+        BASE32_NOPAD
+    };
+    let secret_bytes = encoding
         .decode(clean_secret.as_bytes())
         .map_err(|e| format!("Invalid Base32 secret: {e}"))?;
+    if secret_bytes.is_empty() {
+        return Err("Secret cannot be empty".into());
+    }
 
-    let algo = match algorithm.to_uppercase().as_str() {
+    let algo = match algorithm.trim().to_uppercase().as_str() {
+        "" | "SHA1" => Algorithm::SHA1,
         "SHA256" => Algorithm::SHA256,
         "SHA512" => Algorithm::SHA512,
-        _ => Algorithm::SHA1,
+        other => return Err(format!("Unsupported algorithm: {other}")),
     };
 
     // new_unchecked: totp-rs enforces RFC 6238's 128-bit minimum secret,
@@ -127,5 +139,46 @@ mod tests {
     fn test_invalid_base32() {
         let res = generate_code("189!invalid", "SHA1", 6, 30);
         assert!(res.is_err());
+    }
+
+    #[test]
+    fn test_unpadded_128bit_secret_succeeds() {
+        // 16-byte ("1234567890123456") unpadded 26-char Base32 secret (common in otpauth:// URIs)
+        let res = generate_code("GEZDGNBVGY3TQOJQGEZDGNBVGY", "SHA1", 6, 30);
+        assert!(res.is_ok());
+    }
+
+    #[test]
+    fn test_empty_secret_rejected() {
+        assert!(generate_code("", "SHA1", 6, 30).is_err());
+        assert!(generate_code("   ", "SHA1", 6, 30).is_err());
+    }
+
+    #[test]
+    fn test_unsupported_algorithm_rejected() {
+        assert!(generate_code("JBSWY3DPEHPK3PXP", "MD5", 6, 30).is_err());
+        assert!(generate_code("JBSWY3DPEHPK3PXP", "SHA256", 8, 30).is_ok());
+        assert!(generate_code("JBSWY3DPEHPK3PXP", "SHA512", 8, 30).is_ok());
+    }
+
+    #[test]
+    fn test_build_otpauth_uri_encodes_fields() {
+        let account = Account {
+            id: "1".into(),
+            workspace_id: "w1".into(),
+            issuer: "GitHub".into(),
+            account: "octocat".into(),
+            secret: "JBSWY3DPEHPK3PXP".into(),
+            algorithm: "SHA256".into(),
+            digits: 8,
+            period: 30,
+            sort_order: 0,
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+        let uri = build_otpauth_uri(&account).unwrap();
+        assert!(uri.starts_with("otpauth://totp/"));
+        assert!(uri.contains("algorithm=SHA256"));
+        assert!(uri.contains("digits=8"));
     }
 }

@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { toastError, toastSuccess } from "@kumix/ui/custom/toast";
+import { toastError, toastInfo, toastSuccess } from "@kumix/ui/custom/toast";
 import { Button } from "@kumix/ui/ui/button";
 import {
   Dialog,
@@ -31,7 +31,10 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
     const lines = uris
       .split("\n")
       .map((l) => l.trim())
-      .filter((l) => l.startsWith("otpauth://") || l.startsWith("otpauth-migration://"));
+      .filter((l) => {
+        const lower = l.toLowerCase();
+        return lower.startsWith("otpauth://") || lower.startsWith("otpauth-migration://");
+      });
 
     if (lines.length === 0) {
       setError(t("noUri"));
@@ -42,6 +45,7 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
     setError("");
     let imported = 0;
     let skipped = 0;
+    const failedLines: string[] = [];
     const errors: string[] = [];
 
     for (const uri of lines) {
@@ -50,6 +54,7 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
         imported += result.imported;
         skipped += result.skipped;
       } catch (err) {
+        failedLines.push(uri);
         errors.push(`${uri.slice(0, 40)}...: ${err}`);
       }
     }
@@ -63,10 +68,19 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
             ? t("importedWithSkipped", { imported, skipped })
             : t("imported", { imported }),
       });
-      onOpenChange(false);
-      setUris("");
+      if (errors.length === 0) {
+        setError("");
+        setUris("");
+        onOpenChange(false);
+        return;
+      }
+      setUris(failedLines.join("\n"));
     } else if (errors.length > 0) {
       toastError({ message: t("failed") });
+    } else if (skipped > 0) {
+      const msg = t("allSkipped", { skipped });
+      toastInfo({ message: msg });
+      setError(msg);
     }
     if (errors.length > 0) {
       setError(errors.join("\n"));
@@ -77,6 +91,7 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
     <Dialog
       open={open}
       onOpenChange={(v) => {
+        if (loading) return;
         onOpenChange(v);
         if (!v) {
           setUris("");

@@ -10,7 +10,8 @@ pub fn parse_migration_uri(uri: &str) -> Result<Vec<AccountInput>, String> {
         return Err("Not an otpauth-migration URI".into());
     }
 
-    let data_param = uri
+    let uri_no_fragment = uri.split('#').next().unwrap_or(uri);
+    let data_param = uri_no_fragment
         .split('?')
         .nth(1)
         .and_then(|q| {
@@ -149,15 +150,18 @@ fn parse_otp_parameters(data: &[u8]) -> Result<AccountInput, String> {
 
     // Parse issuer from name if not set (format: "issuer:account")
     let (parsed_issuer, account) = if let Some(idx) = name.find(':') {
-        (name[..idx].to_string(), name[idx + 1..].trim().to_string())
+        (
+            name[..idx].trim().to_string(),
+            name[idx + 1..].trim().to_string(),
+        )
     } else {
-        (String::new(), name)
+        (String::new(), name.trim().to_string())
     };
 
-    let final_issuer = if issuer.is_empty() {
+    let final_issuer = if issuer.trim().is_empty() {
         parsed_issuer
     } else {
-        issuer
+        issuer.trim().to_string()
     };
 
     let algorithm = match algorithm_val {

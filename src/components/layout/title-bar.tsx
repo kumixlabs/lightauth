@@ -279,7 +279,7 @@ export function TitleBar() {
     <>
       <header className="border-border bg-muted/60 dark:bg-sidebar relative z-40 flex h-10 w-full shrink-0 items-center justify-between border-b pl-3 select-none">
         {/* Left: App branding + Workspace switcher */}
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <img src="/favicon.png" alt="" className="size-5 shrink-0 rounded" />
           <h1 aria-label={t("App.name")} className="shrink-0 text-sm font-semibold">
             Light<span className="text-primary">Auth</span>
@@ -291,7 +291,8 @@ export function TitleBar() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-muted-foreground hover:text-foreground h-6 max-w-28 gap-1 px-1.5 text-xs font-normal"
+                  aria-label={t("Header.switchWorkspace")}
+                  className="text-muted-foreground hover:text-foreground h-6 max-w-28 min-w-0 shrink gap-1 px-1.5 text-xs font-normal"
                 />
               }
             >
@@ -421,10 +422,10 @@ export function TitleBar() {
                   <span className="min-w-0 flex-1 truncate">
                     {updatePendingRestart && updateAvailable
                       ? t("Header.restartToUpdate")
-                      : checking
-                        ? t("Settings.checking")
-                        : updateProgress
-                          ? t("Settings.updating")
+                      : updateProgress
+                        ? t("Settings.updating")
+                        : checking
+                          ? t("Settings.checking")
                           : updateAvailable && !import.meta.env.DEV
                             ? updateError
                               ? t("Settings.tryAgain")

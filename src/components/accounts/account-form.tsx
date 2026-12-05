@@ -85,7 +85,7 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
     }
 
     const parsedPeriod = Number.parseInt(period, 10);
-    if (!Number.isFinite(parsedPeriod) || parsedPeriod < 5 || parsedPeriod > 300) {
+    if (!isEditing && (!Number.isFinite(parsedPeriod) || parsedPeriod < 5 || parsedPeriod > 300)) {
       setError(t("invalidPeriod"));
       return;
     }
@@ -194,6 +194,7 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
             <div className="space-y-2 pt-0.5">
               <button
                 type="button"
+                aria-expanded={showAdvanced}
                 onClick={() => setShowAdvanced((v) => !v)}
                 className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs font-medium"
               >

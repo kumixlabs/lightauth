@@ -48,8 +48,10 @@ export function AccountList() {
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
+  const [savingReorder, setSavingReorder] = useState(false);
   const [reorderIds, setReorderIds] = useState<string[]>([]);
   const [accountToDelete, setAccountToDelete] = useState<AccountWithCode | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -60,7 +62,16 @@ export function AccountList() {
       try {
         await writeText(code);
       } catch {
-        navigator.clipboard.writeText(code).catch(() => {});
+        try {
+          await navigator.clipboard.writeText(code);
+        } catch (err) {
+          toastError({
+            message: appT("commandFailed", {
+              error: err instanceof Error ? err.message : String(err),
+            }),
+          });
+          return;
+        }
       }
       setCopiedId(id);
       toastSuccess({ message: t("codeCopied") });
@@ -85,7 +96,7 @@ export function AccountList() {
         }, autoClearSec * 1000);
       }
     },
-    [t],
+    [t, appT],
   );
 
   const filteredAccounts = useMemo(() => {
@@ -98,13 +109,15 @@ export function AccountList() {
 
   // Enter reorder mode
   const enterReorder = useCallback(() => {
-    if (searchQuery) return; // no reorder while filtering
+    if (searchQuery || accounts.length <= 1) return; // no reorder while filtering or single item
     setReorderIds(accounts.map((a) => a.id));
     setReordering(true);
   }, [accounts, searchQuery]);
 
   // Save reorder
   const saveReorder = useCallback(async () => {
+    if (savingReorder) return;
+    setSavingReorder(true);
     try {
       await reorderAccounts(reorderIds);
       setReordering(false);
@@ -113,14 +126,24 @@ export function AccountList() {
       toastError({
         message: appT("commandFailed", { error: err instanceof Error ? err.message : String(err) }),
       });
+    } finally {
+      setSavingReorder(false);
     }
-  }, [reorderIds, reorderAccounts, t, appT]);
+  }, [reorderIds, reorderAccounts, savingReorder, t, appT]);
 
-  // Cancel on Escape
+  // Cancel on Escape unless a modal/confirm dialog is handling it
   useEffect(() => {
     if (!reordering) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setReordering(false);
+      if (e.defaultPrevented || e.key !== "Escape") return;
+      if (
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"]:not([data-closed]), [role="alertdialog"]:not([data-closed])',
+        )
+      ) {
+        return;
+      }
+      setReordering(false);
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -221,15 +244,7 @@ export function AccountList() {
     );
   }
 
-  if (filteredAccounts.length === 0) {
-    return (
-      <div className="text-muted-foreground mx-auto flex w-full max-w-120 flex-1 items-center justify-center p-8 text-center text-sm">
-        {t("noMatches", { query: searchQuery })}
-      </div>
-    );
-  }
-
-  // Reorder mode
+  // Reorder mode must take priority over search empty state so filtering does not break reorder state.
   if (reordering) {
     return (
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -237,10 +252,15 @@ export function AccountList() {
           <div className="mx-auto flex w-full max-w-120 items-center justify-between px-4 py-2">
             <span className="text-muted-foreground text-xs font-medium">{t("dragToReorder")}</span>
             <div className="flex gap-1.5">
-              <Button size="xs" variant="ghost" onClick={() => setReordering(false)}>
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={savingReorder}
+                onClick={() => setReordering(false)}
+              >
                 {t("cancel")}
               </Button>
-              <Button size="xs" onClick={saveReorder}>
+              <Button size="xs" disabled={savingReorder} onClick={() => void saveReorder()}>
                 {t("done")}
               </Button>
             </div>
@@ -279,6 +299,14 @@ export function AccountList() {
     );
   }
 
+  if (filteredAccounts.length === 0) {
+    return (
+      <div className="text-muted-foreground mx-auto flex w-full max-w-120 flex-1 items-center justify-center p-8 text-center text-sm">
+        {t("noMatches", { query: searchQuery })}
+      </div>
+    );
+  }
+
   // Normal swipeable list
   const items: SLItem[] = filteredAccounts.map((a) => {
     const isCopied = copiedId === a.id;
@@ -297,6 +325,7 @@ export function AccountList() {
             }}
             role="button"
             tabIndex={0}
+            aria-label={a.account ? `${a.issuer} (${a.account})` : a.issuer}
           >
             <div
               className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors ${
@@ -421,7 +450,9 @@ export function AccountList() {
 
       <ConfirmDialog
         open={!!accountToDelete}
-        onOpenChange={(open) => !open && setAccountToDelete(null)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setAccountToDelete(null);
+        }}
         title={t("deleteTitle")}
         description={t("deleteDescription", {
           issuer: accountToDelete?.issuer ?? "",
@@ -430,7 +461,8 @@ export function AccountList() {
         confirmText={t("delete")}
         cancelText={t("cancel")}
         onConfirm={async () => {
-          if (!accountToDelete) return;
+          if (!accountToDelete || deleting) return;
+          setDeleting(true);
           try {
             await deleteAccount(accountToDelete.id);
             toastSuccess({ message: t("deleted") });
@@ -441,6 +473,8 @@ export function AccountList() {
                 error: err instanceof Error ? err.message : String(err),
               }),
             });
+          } finally {
+            setDeleting(false);
           }
         }}
       />

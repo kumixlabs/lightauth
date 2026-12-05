@@ -1,8 +1,30 @@
 import { invoke } from "@tauri-apps/api/core";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
 /** True inside the Tauri webview; false in a plain browser (`bun run dev`). */
 export const isTauri = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export interface FileDialogFilter {
+  name: string;
+  extensions: string[];
+}
+
+export async function openFileDialog(options: {
+  filters?: FileDialogFilter[];
+}): Promise<string | null> {
+  if (!isTauri()) return null;
+  const result = await openDialog({ ...options, multiple: false });
+  return typeof result === "string" ? result : null;
+}
+
+export async function saveFileDialog(options: {
+  defaultPath?: string;
+  filters?: FileDialogFilter[];
+}): Promise<string | null> {
+  if (!isTauri()) return null;
+  return saveDialog(options);
+}
 
 export async function supportsInAppUpdates(): Promise<boolean> {
   if (!isTauri()) return false;

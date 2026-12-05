@@ -60,6 +60,38 @@ pub fn account_list(
     Ok(accounts.iter().map(|a| account_with_code(a)).collect())
 }
 
+/// Check if an account with matching issuer, account name (case-insensitive, trimmed),
+/// and normalized Base32 secret (ignoring trailing `=` padding) already exists in `workspace_id`.
+pub fn has_duplicate_account(
+    vault: &Vault,
+    workspace_id: &str,
+    issuer: &str,
+    account: &str,
+    clean_secret: &str,
+) -> bool {
+    let target_issuer = issuer.trim();
+    let target_account = account.trim();
+    let target_secret = clean_secret.trim_end_matches('=');
+    vault.accounts.iter().any(|a| {
+        a.workspace_id == workspace_id
+            && a.issuer.trim().eq_ignore_ascii_case(target_issuer)
+            && a.account.trim().eq_ignore_ascii_case(target_account)
+            && sanitize_secret(&a.secret).trim_end_matches('=') == target_secret
+    })
+}
+
+/// Return the next `sort_order` value at the end of `workspace_id`.
+pub fn next_account_sort_order(vault: &Vault, workspace_id: &str) -> i32 {
+    vault
+        .accounts
+        .iter()
+        .filter(|a| a.workspace_id == workspace_id)
+        .map(|a| a.sort_order)
+        .max()
+        .unwrap_or(-1)
+        + 1
+}
+
 /// Shared import loop for URI/QR imports: sanitizes the secret,
 /// skips duplicates, assigns sort order, validates generation.
 pub fn import_accounts(
@@ -73,26 +105,20 @@ pub fn import_accounts(
     for mut input in inputs {
         input.secret = sanitize_secret(&input.secret);
 
-        let is_dup = vault.accounts.iter().any(|a| {
-            a.workspace_id == workspace_id
-                && a.issuer == input.issuer
-                && a.account == input.account
-                && sanitize_secret(&a.secret) == input.secret
-        });
-        if is_dup {
+        if has_duplicate_account(
+            vault,
+            workspace_id,
+            &input.issuer,
+            &input.account,
+            &input.secret,
+        ) {
             skipped += 1;
             continue;
         }
 
-        let max_order = vault
-            .accounts
-            .iter()
-            .filter(|a| a.workspace_id == workspace_id)
-            .map(|a| a.sort_order)
-            .max()
-            .unwrap_or(-1);
+        let sort_order = next_account_sort_order(vault, workspace_id);
         let mut account = input_to_account(input, workspace_id);
-        account.sort_order = max_order + 1;
+        account.sort_order = sort_order;
         match generate_code(
             &account.secret,
             &account.algorithm,
@@ -108,6 +134,31 @@ pub fn import_accounts(
     }
 
     ImportResult { imported, skipped }
+}
+
+pub fn move_account_in_vault(
+    vault: &mut Vault,
+    id: &str,
+    workspace_id: String,
+) -> Result<Account, String> {
+    if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
+        return Err("Target workspace not found".into());
+    }
+    if let Some(existing) = vault.accounts.iter().find(|a| a.id == id) {
+        if existing.workspace_id == workspace_id {
+            return Ok(existing.clone());
+        }
+    }
+    let next_order = next_account_sort_order(vault, &workspace_id);
+    let account = vault
+        .accounts
+        .iter_mut()
+        .find(|a| a.id == id)
+        .ok_or("Account not found")?;
+    account.workspace_id = workspace_id;
+    account.sort_order = next_order;
+    account.updated_at = chrono::Utc::now().to_rfc3339();
+    Ok(account.clone())
 }
 
 #[tauri::command]
@@ -233,7 +284,9 @@ pub fn account_import_uri(
         return Err("Target workspace not found".into());
     }
     let result = import_accounts(&mut vault, &workspace_id, inputs);
-    storage::save_vault(&vault)?;
+    if result.imported > 0 {
+        storage::save_vault(&vault)?;
+    }
     Ok(result)
 }
 
@@ -249,7 +302,9 @@ pub fn account_import_qr(
         return Err("Target workspace not found".into());
     }
     let result = import_accounts(&mut vault, &workspace_id, inputs);
-    storage::save_vault(&vault)?;
+    if result.imported > 0 {
+        storage::save_vault(&vault)?;
+    }
     Ok(result)
 }
 
@@ -265,7 +320,9 @@ pub fn account_import_qr_bytes(
         return Err("Target workspace not found".into());
     }
     let result = import_accounts(&mut vault, &workspace_id, inputs);
-    storage::save_vault(&vault)?;
+    if result.imported > 0 {
+        storage::save_vault(&vault)?;
+    }
     Ok(result)
 }
 
@@ -278,11 +335,14 @@ pub fn account_export_share(id: String, state: State<AppState>) -> Result<Accoun
         .find(|a| a.id == id)
         .ok_or("Account not found")?;
     let uri = build_otpauth_uri(account)?;
-    let qr = QrCode::encode_bytes(uri.as_bytes())?;
+    let (qr_size, qr_modules) = match QrCode::encode_bytes(uri.as_bytes()) {
+        Ok(qr) => (qr.size, qr.modules),
+        Err(_) => (0, Vec::new()),
+    };
     Ok(AccountShare {
         uri,
-        qr_size: qr.size,
-        qr_modules: qr.modules,
+        qr_size,
+        qr_modules,
     })
 }
 
@@ -293,30 +353,91 @@ pub fn account_move(
     state: State<AppState>,
 ) -> Result<Account, String> {
     let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
-    if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
-        return Err("Target workspace not found".into());
-    }
-    if let Some(existing) = vault.accounts.iter().find(|a| a.id == id) {
-        if existing.workspace_id == workspace_id {
-            return Ok(existing.clone());
-        }
-    }
-    let max_order = vault
+    let previous = vault
         .accounts
         .iter()
-        .filter(|a| a.workspace_id == workspace_id)
-        .map(|a| a.sort_order)
-        .max()
-        .unwrap_or(-1);
-    let account = vault
-        .accounts
-        .iter_mut()
         .find(|a| a.id == id)
-        .ok_or("Account not found")?;
-    account.workspace_id = workspace_id;
-    account.sort_order = max_order + 1;
-    account.updated_at = chrono::Utc::now().to_rfc3339();
-    let result = account.clone();
-    storage::save_vault(&vault)?;
-    Ok(result)
+        .map(|a| a.workspace_id.clone());
+    let moved = move_account_in_vault(&mut vault, &id, workspace_id)?;
+    if previous.as_deref() != Some(moved.workspace_id.as_str()) {
+        storage::save_vault(&vault)?;
+    }
+    Ok(moved)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{import_accounts, move_account_in_vault};
+    use crate::vault::types::{AccountInput, Vault, Workspace};
+
+    fn make_input(issuer: &str, account: &str, secret: &str) -> AccountInput {
+        AccountInput {
+            issuer: issuer.into(),
+            account: account.into(),
+            secret: secret.into(),
+            algorithm: "SHA1".into(),
+            digits: 6,
+            period: 30,
+        }
+    }
+
+    #[test]
+    fn import_accounts_skips_case_insensitive_duplicates_and_invalid_secrets() {
+        let mut vault = Vault::default();
+        let ws_id = vault.workspaces[0].id.clone();
+
+        let first = import_accounts(
+            &mut vault,
+            &ws_id,
+            vec![make_input(
+                "GitHub",
+                "alice@example.com",
+                "jbsw y3dp ehpk 3pxp",
+            )],
+        );
+        assert_eq!(first.imported, 1);
+        assert_eq!(first.skipped, 0);
+
+        let second = import_accounts(
+            &mut vault,
+            &ws_id,
+            vec![
+                make_input(" github ", "ALICE@EXAMPLE.COM", "JBSWY3DP===="),
+                make_input("Bad", "bad", "not-base32!"),
+            ],
+        );
+        assert_eq!(second.imported, 0);
+        assert_eq!(second.skipped, 2);
+        assert_eq!(vault.accounts.len(), 1);
+    }
+
+    #[test]
+    fn move_account_appends_to_destination_workspace_order() {
+        let mut vault = Vault::default();
+        let ws1 = vault.workspaces[0].id.clone();
+        vault.workspaces.push(Workspace {
+            id: "ws2".into(),
+            name: "Work".into(),
+            sort_order: 1,
+            created_at: String::new(),
+            updated_at: String::new(),
+            account_count: 0,
+        });
+
+        import_accounts(
+            &mut vault,
+            &ws1,
+            vec![make_input("GitHub", "a", "JBSWY3DPEHPK3PXP")],
+        );
+        import_accounts(
+            &mut vault,
+            "ws2",
+            vec![make_input("AWS", "b", "GEZDGNBVGY3TQOJQ")],
+        );
+
+        let id_to_move = vault.accounts[0].id.clone();
+        let moved = move_account_in_vault(&mut vault, &id_to_move, "ws2".into()).unwrap();
+        assert_eq!(moved.workspace_id, "ws2");
+        assert_eq!(moved.sort_order, 1);
+    }
 }

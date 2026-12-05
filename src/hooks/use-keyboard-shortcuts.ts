@@ -20,7 +20,12 @@ export function useKeyboardShortcuts() {
           e.key === "F12" ||
           (mod &&
             !e.altKey &&
-            (key === "r" || key === "s" || key === "p" || key === "u" || key === "g")) ||
+            (key === "r" ||
+              key === "s" ||
+              key === "p" ||
+              key === "u" ||
+              key === "g" ||
+              (e.shiftKey && key === "f"))) ||
           (mod && e.shiftKey && !e.altKey && (key === "i" || key === "j")))
       ) {
         e.preventDefault();

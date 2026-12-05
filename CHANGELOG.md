@@ -2,6 +2,18 @@
 
 All notable changes to LightAuth will be documented in this file.
 
+## [0.2.3] - 2026-12-05
+
+### Fixed
+
+- Restore visibility and raise window focus on launch (`RunEvent::Ready` + initial `PageLoadEvent::Finished`) and single-instance activation via `window_state::focus_window` so Windows auto-update restarts always open in front of other windows.
+- Skip overwriting persisted window geometry while fullscreen in `window_state.rs`, align `TitleBar` update menu status priority and workspace truncation at `480px` width (`min-w-0 shrink`) without clipping window controls, remove `maxWidth: 560` so Windows maximize/Snap Layouts work cleanly, disable/spin the Settings Restart button during `installUpdate()`, wrap native file dialogs in `src/lib/tauri.ts`, move `<SettingsModal />` / `<ToastContainer />` to root `<TooltipProvider>`, and guard `formatBytes` against non-finite/negative inputs.
+- Accept valid unpadded Base32 secrets, reject empty secrets and unsupported TOTP algorithms (`MD5`/unknown), tighten `parse_otpauth_uri` validation and whitespace trimming, trim migration URIs cleanly, preserve empty workspaces and enforce case-insensitive (padding-normalized) workspace-scoped duplicate checks across URI/workspace/vault imports, retry transient `vault.json` reads before fallback, write exports atomically (`0600` on Unix), reject blank workspace names, fall back gracefully on QR > 287 bytes in `ShareAccountDialog`, and fix React edit/reorder/`Escape`/paste/drop/polling/clipboard error states (`AccountForm`, `ImportUriDialog`, `SettingsModal`, `AccountList`, `CountdownRing`, `SearchBar`, `useTotp`, `app-store.ts`, `commands.ts`).
+
+### Added
+
+- Port full `tauri-template` v0.1.5 updater invariant tests into `src/stores/app-store.test.ts` and add Rust unit tests covering TOTP secret/algorithm/URI validation and vault/workspace/account import-move-delete logic.
+
 ## [0.2.2] - 2026-12-04
 
 ### Added

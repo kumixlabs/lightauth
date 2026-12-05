@@ -94,10 +94,8 @@ export function ShareAccountDialog({ open, onOpenChange, account }: ShareAccount
     } catch {
       try {
         await navigator.clipboard.writeText(uri);
-      } catch (err) {
-        toastError({
-          message: t("loadFailed", { error: err instanceof Error ? err.message : String(err) }),
-        });
+      } catch {
+        toastError({ message: t("copyFailed") });
         return;
       }
     }
@@ -147,18 +145,24 @@ export function ShareAccountDialog({ open, onOpenChange, account }: ShareAccount
             <p className="text-destructive py-6 text-center text-xs">{error}</p>
           ) : share ? (
             <>
-              <div className="border-border rounded-xl border bg-white p-3 shadow-xs">
-                <svg
-                  role="img"
-                  aria-label={t("qrAlt", { issuer: account?.issuer ?? "" })}
-                  viewBox={`0 0 ${viewSize} ${viewSize}`}
-                  className="size-48"
-                  shapeRendering="crispEdges"
-                >
-                  <rect width={viewSize} height={viewSize} fill="#ffffff" />
-                  <path d={svgPath} fill="#000000" />
-                </svg>
-              </div>
+              {share.qr_size > 0 ? (
+                <div className="border-border rounded-xl border bg-white p-3 shadow-xs">
+                  <svg
+                    role="img"
+                    aria-label={t("qrAlt", { issuer: account?.issuer ?? "" })}
+                    viewBox={`0 0 ${viewSize} ${viewSize}`}
+                    className="size-48"
+                    shapeRendering="crispEdges"
+                  >
+                    <rect width={viewSize} height={viewSize} fill="#ffffff" />
+                    <path d={svgPath} fill="#000000" />
+                  </svg>
+                </div>
+              ) : (
+                <p className="border-border bg-muted/40 text-muted-foreground rounded-lg border px-3 py-4 text-center text-xs">
+                  {t("qrTooLarge")}
+                </p>
+              )}
 
               <div className="w-full space-y-1.5">
                 <div className="flex items-center justify-between">

@@ -50,7 +50,7 @@
 - **Backup & Restore**:
   - Full Vault Backup / Import in Settings modal.
   - Per-Workspace Export / Import in Settings modal (clean JSON without workspace ID conflicts).
-  - Duplicate detection rule: skips import if account has matching issuer, account name, and secret (case-insensitive).
+  - Duplicate detection rule: skips import if account in target workspace has matching issuer, account name (case-insensitive, trimmed), and Base32 secret (whitespace-stripped, uppercase, padding-normalized).
 
 # Key Project Rules
 

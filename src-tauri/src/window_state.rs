@@ -110,8 +110,9 @@ pub fn update_window_geometry(window: &WebviewWindow, force_flush: bool) {
 
     let is_maximized = window.is_maximized().unwrap_or(false);
     let is_minimized = window.is_minimized().unwrap_or(false);
+    let is_fullscreen = window.is_fullscreen().unwrap_or(false);
 
-    if is_minimized {
+    if is_minimized || is_fullscreen {
         return;
     }
 
@@ -183,6 +184,31 @@ fn default_window_size(app: &AppHandle) -> (f64, f64) {
         .filter(|w| w.width > 0.0 && w.height > 0.0)
         .map(|w| (w.width, w.height))
         .unwrap_or((DEFAULT_WIDTH, DEFAULT_HEIGHT))
+}
+
+/// Brings an existing or newly launched window to the foreground (also recovers
+/// Windows NSIS updater relaunches spawned behind existing windows).
+pub fn focus_window(window: &WebviewWindow) {
+    let _ = window.unminimize();
+    let _ = window.show();
+    if !window.is_focused().unwrap_or(false) {
+        #[cfg(windows)]
+        {
+            // Toggle topmost around `set_focus()` across the event loop so
+            // `SetFocus` (queued asynchronously) executes while the window sits
+            // at the top of Z-order.
+            let _ = window.set_always_on_top(true);
+            let _ = window.set_focus();
+            let win = window.clone();
+            let _ = window.run_on_main_thread(move || {
+                let _ = win.set_always_on_top(false);
+            });
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = window.set_focus();
+        }
+    }
 }
 
 /// Reset persisted geometry and restore the default centered window layout.

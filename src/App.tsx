@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ImagePlus, Link, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
 
@@ -24,10 +23,24 @@ import { SearchBar } from "@/components/shared/search-bar";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
 import { useTotp } from "@/hooks/use-totp";
-import { isTauri, supportsInAppUpdates } from "@/lib/tauri";
+import { isTauri, openFileDialog, supportsInAppUpdates } from "@/lib/tauri";
 import { useStore } from "@/stores/app-store";
 
 const QR_IMAGE_EXT = /\.(png|jpe?g|bmp|webp)$/i;
+
+function hasBlockingModal(): boolean {
+  const s = useStore.getState();
+  return Boolean(
+    s.settingsOpen ||
+      s.addAccountOpen ||
+      s.importUriOpen ||
+      s.editingAccount ||
+      s.sharingAccount ||
+      document.querySelector(
+        '[role="dialog"][aria-modal="true"]:not([data-closed]), [role="alertdialog"]:not([data-closed])',
+      ),
+  );
+}
 
 export default function App() {
   useTheme();
@@ -48,6 +61,7 @@ export default function App() {
   const importQr = useStore((s) => s.importQr);
   const importQrBytes = useStore((s) => s.importQrBytes);
   const [importing, setImporting] = useState(false);
+  const importingRef = useRef(false);
   const [dragActive, setDragActive] = useState(false);
 
   // Silent update check once per launch on supported packaged builds;
@@ -126,28 +140,39 @@ export default function App() {
 
   const runQrImportPaths = useCallback(
     async (paths: string[]) => {
+      if (importingRef.current) return;
       const imagePaths = paths.filter((p) => QR_IMAGE_EXT.test(p));
       if (imagePaths.length === 0) {
         toastInfo({ message: t("dropQrUnsupported") });
         return;
       }
+      importingRef.current = true;
       setImporting(true);
       let imported = 0;
       let skipped = 0;
+      let lastErr: unknown = null;
       try {
         for (const path of imagePaths) {
-          const result = await importQr(path);
-          imported += result.imported;
-          skipped += result.skipped;
+          try {
+            const result = await importQr(path);
+            imported += result.imported;
+            skipped += result.skipped;
+          } catch (err) {
+            lastErr = err;
+          }
         }
-        toastSuccess({ message: t("qrImported", { imported, skipped }) });
-      } catch (err) {
-        toastError({
-          message: t("qrImportFailed", {
-            error: err instanceof Error ? err.message : String(err),
-          }),
-        });
+        if (imported > 0 || skipped > 0) {
+          toastSuccess({ message: t("qrImported", { imported, skipped }) });
+        }
+        if (lastErr) {
+          toastError({
+            message: t("qrImportFailed", {
+              error: lastErr instanceof Error ? lastErr.message : String(lastErr),
+            }),
+          });
+        }
       } finally {
+        importingRef.current = false;
         setImporting(false);
       }
     },
@@ -161,12 +186,10 @@ export default function App() {
     const onPaste = (event: ClipboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (
+        importingRef.current ||
         target?.isContentEditable ||
         target?.closest("input, textarea") ||
-        useStore.getState().settingsOpen ||
-        useStore.getState().addAccountOpen ||
-        useStore.getState().editingAccount ||
-        useStore.getState().sharingAccount
+        hasBlockingModal()
       ) {
         return;
       }
@@ -176,6 +199,7 @@ export default function App() {
       const file = imageItem?.getAsFile();
       if (!file) return;
       event.preventDefault();
+      importingRef.current = true;
       setImporting(true);
       void file
         .arrayBuffer()
@@ -193,6 +217,7 @@ export default function App() {
           });
         })
         .finally(() => {
+          importingRef.current = false;
           setImporting(false);
         });
     };
@@ -200,12 +225,14 @@ export default function App() {
     window.addEventListener("paste", onPaste);
     const unlistenDrag = getCurrentWebview().onDragDropEvent((event) => {
       if (event.payload.type === "enter" || event.payload.type === "over") {
-        setDragActive(true);
+        if (!importingRef.current && !hasBlockingModal()) setDragActive(true);
       } else if (event.payload.type === "leave") {
         setDragActive(false);
       } else if (event.payload.type === "drop") {
         setDragActive(false);
-        void runQrImportPaths(event.payload.paths);
+        if (!importingRef.current && !hasBlockingModal()) {
+          void runQrImportPaths(event.payload.paths);
+        }
       }
     });
 
@@ -216,12 +243,11 @@ export default function App() {
   }, [importQrBytes, runQrImportPaths, t]);
 
   const handleImportQr = async () => {
-    const path = await openDialog({
+    const path = await openFileDialog({
       filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "bmp", "webp"] }],
-      multiple: false,
     });
     if (!path) return;
-    await runQrImportPaths([path as string]);
+    await runQrImportPaths([path]);
   };
 
   return (
@@ -276,7 +302,6 @@ export default function App() {
             account={sharingAccount}
           />
           <ImportUriDialog open={importUriOpen} onOpenChange={setImportUriOpen} />
-          <SettingsModal />
 
           {dragActive && (
             <div className="border-primary/60 bg-background/85 pointer-events-none fixed inset-x-3 top-12 bottom-3 z-50 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed backdrop-blur-xs">
@@ -299,9 +324,9 @@ export default function App() {
               </div>
             </DialogContent>
           </Dialog>
-
-          <ToastContainer position="bottom-right" />
         </div>
+        <SettingsModal />
+        <ToastContainer position="bottom-right" />
       </TooltipProvider>
     </SoundProvider>
   );

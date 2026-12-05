@@ -2,7 +2,7 @@
 
 **Product:** LightAuth\
 **Tagline:** A lightweight desktop authenticator for secure two-factor authentication.\
-**Status:** Released (`v0.2.2`)\
+**Status:** Released (`v0.2.3`)\
 **Platforms:** Windows, macOS, Linux\
 **Primary Audience:** Developers, power users, and anyone who needs
 TOTP authenticator codes on their desktop without reaching for a phone.
@@ -105,9 +105,9 @@ Explicitly outside the scope:
 
 ## 5.1 Window Size
 
-**Fixed compact width**: 480px default, min 480px, max 560px. Height: 720px
-default, min 720px. The app is intentionally narrow — phone-like proportions
-on desktop for quick glance-and-copy usage.
+480px default width (min 480px) × 720px default height (min 720px),
+freely resizable and maximizable (supporting Windows 11 Snap Layouts).
+Main content stays centered at `max-w-120` (480px) even when maximized.
 
 ## 5.2 Initial Release (0.1.0)
 
@@ -148,7 +148,7 @@ unless required for cross-platform parity.
 
 ### QR Code
 
-- `image` + `rqrr` (Rust) for QR code decoding from image files.
+- `image` + `rqrr` + `quircs` (Rust) for QR code decoding from image files/clipboard, plus zero-dependency Rust ISO 18004 QR encoder (`src-tauri/src/totp/qr.rs`) for sharing accounts.
 
 Use latest stable versions at implementation time.
 
@@ -163,15 +163,11 @@ Relies on OS-level user account protection for security.
 
 ## 7.2 Offline Only
 
-No network calls. No telemetry. No analytics. No update phone-home
-(updates are opt-in via GitHub releases or package manager). Secrets
-never leave the machine.
+No user telemetry or analytics. Strictly offline — the only network request is the built-in signed GitHub Releases update check (`@tauri-apps/plugin-updater`) on packaged non-portable builds. Secrets never leave the machine.
 
 ## 7.3 Workspace-Centric
 
-Accounts are organized into workspaces. Users can switch workspaces
-via the settings modal. Each workspace is a logical grouping — the vault
-is a single file containing all workspaces.
+Accounts are organized into workspaces. Users switch or create workspaces from `TitleBar` (or `Ctrl+1`..`9`) and rename/delete/export/import them in `SettingsModal`. Each workspace is a logical grouping — the vault is a single JSON file containing all workspaces.
 
 ## 7.4 Fast First
 
@@ -191,34 +187,35 @@ possible.
 
 ```
 Vault (single JSON file on disk)
-├── Workspace[]
+├── workspaces: Workspace[]
 │   ├── id: string (UUID)
 │   ├── name: string
-│   ├── icon: string (emoji or icon key)
-│   ├── sortOrder: number
-│   ├── createdAt: string (ISO 8601)
-│   └── updatedAt: string (ISO 8601)
+│   ├── sort_order: number
+│   ├── account_count: number
+│   ├── created_at: string (ISO 8601)
+│   └── updated_at: string (ISO 8601)
 │
-└── Account[]
+└── accounts: Account[]
     ├── id: string (UUID)
-    ├── workspaceId: string (FK → Workspace)
+    ├── workspace_id: string (FK → Workspace)
     ├── issuer: string (e.g., "Google", "GitHub")
     ├── account: string (e.g., "user@example.com")
     ├── secret: string (Base32-encoded TOTP secret)
     ├── algorithm: "SHA1" | "SHA256" | "SHA512"
     ├── digits: 6 | 8
     ├── period: number (seconds, default 30)
-    ├── sortOrder: number
-    ├── createdAt: string (ISO 8601)
-    └── updatedAt: string (ISO 8601)
+    ├── sort_order: number
+    ├── created_at: string (ISO 8601)
+    └── updated_at: string (ISO 8601)
 ```
 
 ## 8.2 Storage
 
-- Single vault file in the OS data directory: `%APPDATA%/lightauth/vault.json` (Windows), `~/.config/lightauth/vault.json` (Linux), `~/Library/Application Support/lightauth/vault.json` (macOS).
-- Vault file format: JSON.
+- Single vault file in the OS data directory: `%APPDATA%/lightauth/vault.json` (Windows), `$XDG_DATA_HOME/lightauth/vault.json` / `~/.local/share/lightauth/vault.json` (Linux), `~/Library/Application Support/lightauth/vault.json` (macOS).
+- Vault file format: JSON written atomically (`vault.json.tmp` → `vault.json`, `0600` on Unix).
+- Window state persisted separately in OS config directory: `%APPDATA%/lightauth/window-state.json` (Windows), `~/.config/lightauth/window-state.json` (Linux), `~/Library/Application Support/lightauth/window-state.json` (macOS).
 - No encryption — instant access on app launch.
-- Backup files: same JSON format, exported to user-chosen location.
+- Backup files: JSON files exported to user-chosen location (`lightauth-vault-YYYY-MM-DD.json` or per-workspace `lightauth-<slug>-YYYY-MM-DD.json`).
 
 ---
 
@@ -233,52 +230,48 @@ Vault (single JSON file on disk)
 
 ## 9.2 Add Account — Manual Entry
 
-1. Click "Add Account" or press `Ctrl+N`.
-2. Form: Issuer, Account name, Secret (Base32), Algorithm, Digits, Period, Workspace.
-3. Issuer defaults to common providers with icons.
-4. Save → account appears in the list, code generating immediately.
+1. Click "+ Add Account" → Manual Entry or press `Ctrl+N`.
+2. Form: Issuer, Account name, Secret (Base32, masked with reveal toggle), plus collapsible Advanced options (Algorithm, Digits, Period); editing also includes a Workspace selector.
+3. Save → account appears in the active workspace with first-letter initial badge, generating codes immediately.
 
 ## 9.3 Add Account — URI Paste
 
-1. Click "Import URI" or press `Ctrl+I`.
-2. Paste one or more `otpauth://totp/...` URIs (one per line).
+1. Click "+ Add Account" → Import URI or press `Ctrl+I`.
+2. Paste one or more `otpauth://totp/...` or `otpauth-migration://offline?data=...` URIs (one per line).
 3. Parsed and validated → accounts created in current workspace.
 
 ## 9.4 Add Account — QR Code Image
 
-1. Click "Import QR" or press `Ctrl+Q`.
-2. File picker opens → select a QR code image (PNG, JPG, etc.).
-3. QR decoded → `otpauth://` URI extracted → account created.
+1. Click "+ Add Account" → Import QR Image, paste (`Ctrl+V`), or drag-and-drop an image file (`png`, `jpg`, `bmp`, `webp`).
+2. Image decoded via `rqrr` / `quircs` → `otpauth://` or `otpauth-migration://` URIs extracted → accounts created.
 
 ## 9.5 Copy Code
 
-1. Click on a code → copied to clipboard.
-2. Toast notification: "Copied!"
-3. Keyboard shortcut: select account with arrow keys, press `Enter` to copy.
+1. Click on an account card → copied to clipboard.
+2. Toast notification: "Code copied!" (auto-cleared after configured delay).
+3. Keyboard shortcut: focus card (`Tab`), press `Enter` or `Space` to copy.
 
 ## 9.6 Switch Workspace
 
-1. Open settings modal (⚙ icon in header).
-2. Select a workspace from the list → account list updates.
-3. Keyboard shortcut: `Ctrl+1` through `Ctrl+9` for workspace 1–9.
+1. Click the workspace switcher dropdown in `TitleBar` → account list updates.
+2. Keyboard shortcut: `Ctrl+1` through `Ctrl+9` for workspace 1–9.
 
 ## 9.7 Manage Workspaces
 
-1. Open settings modal → workspace section.
-2. Add new workspace, rename, or delete.
-3. Deleting a workspace requires confirmation.
+1. Create from `TitleBar` workspace dropdown → New Workspace.
+2. Rename, export/import, or delete in `SettingsModal` → Workspaces.
+3. Deleting a workspace requires confirmation and blocks deleting the last remaining workspace.
 
-## 9.8 Export Vault
+## 9.8 Export Vault / Workspace
 
-1. Menu → Export Vault.
-2. File save dialog → choose location.
-3. Vault exported as JSON backup file.
+1. Open `SettingsModal` → Backup → Export Full Vault or Export Workspace.
+2. File save dialog → choose JSON location.
 
-## 9.9 Import Vault / Merge
+## 9.9 Import Vault / Workspace
 
-1. Menu → Import Vault.
-2. File picker → select backup file.
-3. Merge strategy: import all accounts, skip duplicates (matched by issuer + account + secret).
+1. Open `SettingsModal` → Backup → Import Full Vault or Import Workspace.
+2. File picker → select JSON backup file.
+3. Merge strategy: import valid accounts, skip duplicates (matched by issuer, account, and Base32 secret, case-insensitive).
 
 ---
 
@@ -286,9 +279,9 @@ Vault (single JSON file on disk)
 
 ```
 ┌────────────────────────────────────────┐
-│ [Logo] LightAuth              [⚙]     │
+│ LightAuth [Personal ▾]   [☾] [⋮] [-□×] │
 ├────────────────────────────────────────┤
-│ [🔍 Search accounts...]               │
+│ [🔍 Search accounts... (Ctrl+F)]       │
 ├────────────────────────────────────────┤
 │ SwipeableList                          │
 │ ┌────────────────────────────────────┐ │
@@ -303,22 +296,17 @@ Vault (single JSON file on disk)
 │ └────────────────────────────────────┘ │
 │  ← swipe left: edit / delete          │
 │  → swipe right: copy code             │
-│  ↕ drag-and-drop reorder              │
+│  ⋮ card menu: copy/share/edit/reorder │
+│  ↕ long-press drag-and-drop reorder   │
 ├────────────────────────────────────────┤
 │ [+ Add Account]                        │
 └────────────────────────────────────────┘
 ```
 
-**Fixed window width**: ~480px (compact, phone-like proportions on desktop).
-Max width constrained; not resizable beyond bounds. No sidebar.
-
-- **Header**: Logo on the left, settings icon (⚙) on the right.
-- **Search bar**: Below header, instant filter by issuer/account name.
-- **Account list**: Uses `SwipeableList` from `@kumix/ui/motion/swipeable-list`.
-- Swipe left reveals: Edit, Delete actions.
-- Swipe right reveals: Copy Code action.
-- Drag-and-drop reordering via long press or dedicated handle.
-- **Settings modal** (via ⚙ icon): workspace management (switch/add/delete), theme switcher.
+- **TitleBar**: Branding, workspace switcher (`New Workspace`), optional `Restart to update` pill, theme switcher, utility menu (`Settings`, `Check updates`, `About`), and custom Windows window controls (native decorations on macOS/Linux).
+- **Search bar**: Below title bar, instant filter by issuer/account name (`Esc` clears).
+- **Account list**: Uses `SwipeableList` from `@kumix/ui/motion/swipeable-list`, with an accessible `⋮` menu (`Copy`, `Show QR / URI`, `Edit`, `Reorder`, `Delete`) and long-press (500ms) drag-and-drop reorder mode.
+- **Settings modal**: Language, theme, clipboard auto-clear, workspace rename/delete, vault & workspace JSON backup/restore, updater controls, and confirmed settings/window reset.
 
 ---
 
@@ -326,22 +314,7 @@ Max width constrained; not resizable beyond bounds. No sidebar.
 
 ## 11.1 SwipeableList View
 
-Uses `SwipeableList` from `@kumix/ui/motion/swipeable-list`.
-
-Each row (`SwipeableListItem`) renders:
-
-- **leading**: Issuer icon (favicon or first-letter avatar)
-- **title**: Issuer name
-- **description**: Account name (email/username)
-- **meta**: TOTP code (large, monospaced) + countdown seconds
-- **content** (custom via `renderItem`): code + circular countdown ring
-
-Swipe actions:
-
-- **Right actions** (swipe left to reveal): Edit, Delete
-- **Left actions** (swipe right to reveal): Copy Code
-
-Click on code area also copies to clipboard.
+Uses `SwipeableList` from `@kumix/ui/motion/swipeable-list`. Each item passes custom card content rendering the issuer first-letter initial avatar, issuer, account name, spaced monospaced TOTP code, circular countdown ring, and `⋮` action menu (`Copy`, `Show QR / URI`, `Edit`, `Reorder`, `Delete`), plus swipe left/right actions and click/keyboard copy.
 
 ## 11.2 Drag-and-Drop Reorder
 
@@ -372,31 +345,28 @@ Click on code area also copies to clipboard.
 
 # 13. Settings
 
-| Setting              | Default | Options                |
-| -------------------- | ------- | ---------------------- |
-| Theme                | System  | Light / Dark / System  |
-| Default digits       | 6       | 6 / 8                  |
-| Default algorithm    | SHA1    | SHA1 / SHA256 / SHA512 |
-| Default period       | 30s     | 15 / 30 / 60           |
-| Language             | OS      | English / Indonesia    |
-| Clipboard auto-clear | 30s     | Off / 15 / 30 / 60s    |
+| Setting              | Default | Options               |
+| -------------------- | ------- | --------------------- |
+| Language             | OS      | English / Indonesia   |
+| Theme                | System  | Light / Dark / System |
+| Clipboard auto-clear | 30s     | Off / 15 / 30 / 60s   |
 
-Settings stored separately from the vault (webview `localStorage`, key `lightauth-store`) — no secrets in it. Window geometry in `window-state.json` next to the vault.
+Settings stored separately from the vault (webview `localStorage`, key `lightauth-store`) — no secrets in it. Window geometry is persisted in `%APPDATA%/lightauth/window-state.json` (or OS config dir).
 
 ---
 
 # 14. Keyboard Shortcuts
 
-| Action               | Shortcut             |
-| -------------------- | -------------------- |
-| Search accounts      | `Ctrl+K` or `Ctrl+F` |
-| Add account (manual) | `Ctrl+N`             |
-| Import URI           | `Ctrl+I`             |
-| Import QR image      | `Ctrl+Q`             |
-| Open settings        | `Ctrl+,`             |
-| Switch workspace 1–9 | `Ctrl+1` … `Ctrl+9`  |
-| Copy selected code   | `Enter`              |
-| Navigate accounts    | `↑` / `↓`            |
+| Action                | Shortcut             |
+| --------------------- | -------------------- |
+| Search accounts       | `Ctrl+K` or `Ctrl+F` |
+| Add account (manual)  | `Ctrl+N`             |
+| Import URI            | `Ctrl+I`             |
+| Paste QR image        | `Ctrl+V`             |
+| Open settings         | `Ctrl+,`             |
+| Switch workspace 1–9  | `Ctrl+1` … `Ctrl+9`  |
+| Copy focused account  | `Enter` / `Space`    |
+| Cancel / exit reorder | `Esc`                |
 
 ---
 
@@ -404,19 +374,19 @@ Settings stored separately from the vault (webview `localStorage`, key `lightaut
 
 ## 15.1 Import
 
-| Source           | Format                                                            |
-| ---------------- | ----------------------------------------------------------------- |
-| `otpauth://` URI | Single or multi-line paste                                        |
-| QR code image    | PNG, JPG, BMP, WebP (decoded to `otpauth://` URI)                 |
-| Backup file      | LightAuth `.lightauth-backup` JSON file                           |
-| Plain text       | Future: CSV / JSON import for migration from other authenticators |
+| Source                   | Format                                               |
+| ------------------------ | ---------------------------------------------------- |
+| `otpauth://` URI         | Single or multi-line paste                           |
+| Google Auth migration    | `otpauth-migration://offline?data=...` (URI or QR)   |
+| QR code image            | PNG, JPG, BMP, WEBP (file, drag-and-drop, clipboard) |
+| Vault / workspace backup | LightAuth `.json` backup file                        |
 
 ## 15.2 Export
 
-| Target            | Format                                                                |
-| ----------------- | --------------------------------------------------------------------- |
-| Backup file       | `.lightauth-backup` JSON file                                         |
-| Plain text export | Future: CSV / JSON (requires explicit confirmation — secrets exposed) |
+| Target            | Format                                               |
+| ----------------- | ---------------------------------------------------- |
+| Account share     | Scannable QR code SVG + copyable `otpauth://` URI    |
+| Vault / workspace | `.json` backup file (`lightauth-vault-*.json`, etc.) |
 
 ---
 
@@ -425,34 +395,34 @@ Settings stored separately from the vault (webview `localStorage`, key `lightaut
 The Rust backend exposes these Tauri commands to the frontend:
 
 ```
-// Vault lifecycle
-vault_exists() → bool
-vault_init() → Result<()>
-
-// Workspaces
-workspace_list() → Result<Vec<Workspace>>
-workspace_create(name: String, icon: String) → Result<Workspace>
-workspace_update(id: String, name: String, icon: String) → Result<Workspace>
-workspace_delete(id: String) → Result<()>
-workspace_reorder(ids: Vec<String>) → Result<Vec<Workspace>>
-
-// Accounts
-account_list(workspace_id: String) → Result<Vec<AccountWithCode>>
-account_create(input: AccountInput) → Result<Account>
-account_update(id: String, patch: AccountPatch) → Result<Account>
-account_delete(id: String) → Result<()>
-account_reorder(ids: Vec<String>) → Result<Vec<Account>>
-account_import_uri(workspace_id: String, uri: String) → Result<Account>
-account_import_qr(workspace_id: String) → Result<ImportQrResult>
-account_move(id: String, workspace_id: String) → Result<Account>
-
-// Backup
+// Vault
 vault_export(path: String) → Result<()>
 vault_import(path: String) → Result<ImportResult>
 
-// TOTP
-totp_generate(account_id: String) → Result<TotpCode>
-totp_generate_all(workspace_id: String) → Result<Vec<AccountWithCode>>
+// Workspaces
+workspace_list() → Result<Vec<Workspace>>
+workspace_create(name: String) → Result<Workspace>
+workspace_update(id: String, name: String) → Result<Workspace>
+workspace_delete(id: String) → Result<()>
+workspace_export(workspace_id: String, path: String) → Result<()>
+workspace_import(workspace_id: String, path: String) → Result<ImportResult>
+
+// Accounts
+account_list(workspace_id: String) → Result<Vec<AccountWithCode>>
+account_create(workspace_id: String, input: AccountInput) → Result<Account>
+account_update(id: String, patch: AccountPatch) → Result<Account>
+account_delete(id: String) → Result<()>
+account_reorder(ids: Vec<String>) → Result<Vec<Account>>
+account_import_uri(workspace_id: String, uri: String) → Result<ImportResult>
+account_import_qr(workspace_id: String, path: String) → Result<ImportResult>
+account_import_qr_bytes(workspace_id: String, bytes: Vec<u8>) → Result<ImportResult>
+account_export_share(id: String) → Result<AccountShare>
+account_move(id: String, workspace_id: String) → Result<Account>
+
+// Platform & Window
+supports_in_app_updates() → bool
+set_maximize_button_rect(rect: Rect) → ()
+reset_window_state() → Result<()>
 ```
 
 ---
@@ -461,42 +431,39 @@ totp_generate_all(workspace_id: String) → Result<Vec<AccountWithCode>>
 
 ```
 src/
-├── main.tsx                    # Entry point
-├── App.tsx                     # Root component, routing
+├── main.tsx                           # Entry point + theme pre-sync
+├── App.tsx                            # Root layout, drop/paste QR import, updater
 ├── components/
 │   ├── layout/
-│   │   └── header.tsx          # Logo + settings icon
-│   ├── onboarding/
-│   │   └── welcome-screen.tsx  # First-time empty state / prompt to add first account
+│   │   └── title-bar.tsx              # Branding, workspace switcher, window controls
 │   ├── accounts/
-│   │   ├── account-list.tsx    # Main account list with codes
-│   │   ├── account-card.tsx    # Single account card/row
-│   │   ├── account-form.tsx    # Add/edit account dialog
-│   │   ├── import-uri.tsx      # URI import dialog
-│   │   └── import-qr.tsx       # QR import dialog
-│   ├── workspaces/
-│   │   └── workspace-form.tsx  # Create/edit workspace (inside settings modal)
+│   │   ├── account-list.tsx           # Swipeable account list, copy, reorder, menu
+│   │   ├── account-form.tsx           # Add/edit account dialog + Advanced TOTP
+│   │   ├── import-uri.tsx             # URI import dialog
+│   │   └── share-account-dialog.tsx   # Account QR / URI export dialog
+│   ├── providers/
+│   │   ├── error-boundary.tsx         # Localized UI error boundary
+│   │   └── i18n.tsx                   # use-intl provider
 │   ├── settings/
-│   │   └── settings-page.tsx   # Settings panel
+│   │   ├── settings-modal.tsx         # Settings, workspaces, backup, updates
+│   │   └── about-dialog.tsx           # App version & changelog date dialog
 │   └── shared/
-│       ├── countdown-ring.tsx  # Circular countdown indicator
-│       └── confirm-dialog.tsx  # Reusable confirmation dialog
+│       ├── countdown-ring.tsx         # Circular countdown indicator
+│       └── search-bar.tsx             # Account search bar
 ├── hooks/
-│   ├── use-vault.ts            # Vault status
-│   ├── use-workspace.ts        # Active workspace state
-│   ├── use-accounts.ts         # Account CRUD operations
-│   └── use-totp.ts             # TOTP code polling
+│   ├── use-keyboard-shortcuts.ts      # Global shortcuts & prod WebView hardening
+│   ├── use-theme.ts                   # Theme class + OS preference sync
+│   └── use-totp.ts                    # TOTP code polling
 ├── lib/
-│   ├── commands.ts             # Tauri invoke wrappers
-│   └── utils.ts                # Shared utilities
+│   ├── commands.ts                    # Account/workspace/vault IPC wrappers
+│   ├── tauri.ts                       # Tauri runtime, window, dialog & updater helpers
+│   └── format.ts                      # Code spacing, secret sanitization, formatBytes
 ├── stores/
-│   └── app-store.ts            # Global app state (active workspace, view preferences)
+│   └── app-store.ts                   # Zustand persisted settings + updater state
 ├── types/
-│   ├── vault.ts                # Workspace types
-│   ├── account.ts              # Account, TOTP code types
-│   └── settings.ts             # Settings types
+│   └── index.ts                       # Shared TypeScript interfaces
 └── styles/
-    └── index.css               # Global styles, Tailwind imports
+    └── globals.css                    # Tailwind CSS v4 tokens & overlay rules
 ```
 
 ---
@@ -506,60 +473,36 @@ src/
 ```
 src-tauri/src/
 ├── main.rs                     # Tauri entry point
-├── lib.rs                      # Plugin registration, command registration
+├── lib.rs                      # Plugin registration, single-instance, commands
+├── snap_layout.rs              # Windows 11 Snap Layouts hit-test overlay
+├── window_state.rs             # Atomic window geometry save/restore/reset
 ├── vault/
 │   ├── mod.rs                  # Vault module
-│   ├── storage.rs              # Vault file read/write (plain JSON)
+│   ├── storage.rs              # Atomic vault/export file IO
 │   └── types.rs                # Vault data structures
 ├── totp/
 │   ├── mod.rs                  # TOTP module
-│   └── generator.rs            # RFC 6238 TOTP generation
+│   ├── generator.rs            # RFC 6238 TOTP generation + Base32 validation
+│   └── qr.rs                   # Zero-dependency QR encoder
 ├── import/
 │   ├── mod.rs                  # Import module
+│   ├── migration.rs            # Google Authenticator migration decoder
 │   ├── uri.rs                  # otpauth:// URI parser
-│   └── qr.rs                   # QR code image decoder
+│   └── qr.rs                   # rqrr + quircs QR code image decoder
 ├── commands/
 │   ├── mod.rs                  # Command module
-│   ├── vault_commands.rs       # Vault lifecycle commands
-│   ├── workspace_commands.rs   # Workspace CRUD commands
-│   ├── account_commands.rs     # Account CRUD commands
-│   └── backup_commands.rs      # Import/export commands
+│   ├── vault_commands.rs       # Full vault import/export commands
+│   ├── workspace_commands.rs   # Workspace CRUD & export/import commands
+│   └── account_commands.rs     # Account CRUD, import/share & move commands
 └── state.rs                    # AppState (Mutex<Vault>)
 ```
 
 ---
 
-# 19. Release Milestones
+# 19. Release History
 
-## v0.1.0 — Core
-
-- Vault creation (auto, no password).
-- Single default workspace.
-- Add/edit/delete accounts (manual entry + URI paste).
-- TOTP code generation with live countdown.
-- One-click copy to clipboard.
-- Search/filter accounts.
-- Light/dark theme.
-
-## v0.2.0 — Workspaces & Organization
-
-- Multiple workspaces with CRUD.
-- Drag-and-drop reordering.
-- Move accounts between workspaces.
-- QR code image import.
-
-## v0.3.0 — Backup & Polish
-
-- Vault export/import (JSON backup).
-- Clipboard auto-clear.
-- Keyboard shortcuts.
-- Settings panel.
-
-## v0.4.0 — Migration & Distribution
-
-- CSV/JSON import from Google Authenticator, Authy, etc.
-- Installer builds for Windows, macOS, Linux.
-- Auto-update via Tauri updater plugin (background download, manual restart).
+- **`v0.1.x` – `v0.2.0`**: Vault storage, TOTP generation (`SHA1`/`SHA256`/`SHA512`), multiple workspaces, URI/QR/migration imports, JSON backups, clipboard auto-clear, shortcuts, and themes.
+- **`v0.2.1` – `v0.2.3`**: Custom `TitleBar` + Windows 11 Snap Layouts, `ShareAccountDialog`, `AboutDialog`, clipboard paste / drag-and-drop QR import, signed background auto-updater, window focus/state hardening, and strict Base32/vault validation.
 
 ---
 

@@ -5,7 +5,7 @@ interface CountdownRingProps {
 }
 
 export function CountdownRing({ secondsRemaining, period, size = 24 }: CountdownRingProps) {
-  const progress = secondsRemaining / period;
+  const progress = period > 0 ? Math.max(0, Math.min(1, secondsRemaining / period)) : 0;
   const radius = (size - 4) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference * (1 - progress);
@@ -20,7 +20,7 @@ export function CountdownRing({ secondsRemaining, period, size = 24 }: Countdown
 
   return (
     <div className="flex items-center gap-1">
-      <svg width={size} height={size} className="shrink-0 -rotate-90">
+      <svg width={size} height={size} className="shrink-0 -rotate-90" aria-hidden="true">
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -40,10 +40,12 @@ export function CountdownRing({ secondsRemaining, period, size = 24 }: Countdown
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          className="transition-all duration-1000 ease-linear"
+          className={
+            secondsRemaining >= period ? undefined : "transition-all duration-1000 ease-linear"
+          }
         />
       </svg>
-      <span className="text-muted-foreground w-4 text-right text-[10px] tabular-nums">
+      <span className="text-muted-foreground min-w-5 text-right text-[10px] tabular-nums">
         {secondsRemaining}
       </span>
     </div>

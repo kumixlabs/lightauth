@@ -62,7 +62,7 @@ const UPDATE_CHECK_TIMEOUT_MS = 15_000;
 
 function setStagedUpdate(next: Update | null, downloaded: boolean) {
   if (stagedUpdate && stagedUpdate !== next) {
-    void stagedUpdate.close().catch(() => {});
+    void stagedUpdate.close?.()?.catch(() => {});
   }
   stagedUpdate = next;
   stagedDownloaded = downloaded;
@@ -104,7 +104,7 @@ async function ensureDownloaded(set: (partial: Partial<AppState>) => void): Prom
   return update;
 }
 
-interface AppState {
+export interface AppState {
   // Data
   workspaces: Workspace[];
   activeWorkspaceId: string | null;
@@ -221,7 +221,9 @@ export const useStore = create<AppState>()(
         const { activeWorkspaceId } = get();
         if (!activeWorkspaceId) return;
         const accounts = await accountList(activeWorkspaceId);
-        set({ accounts });
+        if (get().activeWorkspaceId === activeWorkspaceId) {
+          set({ accounts });
+        }
       },
 
       setSearchQuery: (q) => set({ searchQuery: q }),
@@ -251,7 +253,7 @@ export const useStore = create<AppState>()(
 
       createAccount: async (input) => {
         const { activeWorkspaceId } = get();
-        if (!activeWorkspaceId) return;
+        if (!activeWorkspaceId) throw new Error("No active workspace");
         await accountCreate(activeWorkspaceId, input);
         await get().refreshCodes();
         await get().loadWorkspaces();
@@ -344,22 +346,31 @@ export const useStore = create<AppState>()(
           set({ updateUnsupported: true, updateError: null });
           return false;
         }
+        if (updaterInFlight) return Boolean(stagedUpdate && get().updateAvailable);
         // Already resolved this launch: skip the duplicate network check.
-        if (stagedUpdate && get().updateAvailable) return true;
-        const update = await check({ timeout: UPDATE_CHECK_TIMEOUT_MS });
-        if (!update?.available) {
-          setStagedUpdate(null, false);
-          set({ updateAvailable: null, updatePendingRestart: false, updateUnsupported: false });
-          return false;
+        if (stagedUpdate && get().updateAvailable) {
+          set({ updateError: null });
+          return true;
         }
-        if (import.meta.env.DEV) {
-          // A dev build can inspect available releases without staging an installer.
-          await update.close().catch(() => {});
-        } else {
-          setStagedUpdate(update, false);
+        updaterInFlight = true;
+        try {
+          const update = await check({ timeout: UPDATE_CHECK_TIMEOUT_MS });
+          if (!update?.available) {
+            setStagedUpdate(null, false);
+            set({ updateAvailable: null, updatePendingRestart: false, updateUnsupported: false });
+            return false;
+          }
+          if (import.meta.env.DEV) {
+            // A dev build can inspect available releases without staging an installer.
+            await update.close?.()?.catch(() => {});
+          } else {
+            setStagedUpdate(update, false);
+          }
+          set({ updateAvailable: update.version, updateError: null, updateUnsupported: false });
+          return true;
+        } finally {
+          updaterInFlight = false;
         }
-        set({ updateAvailable: update.version, updateError: null, updateUnsupported: false });
-        return true;
       },
 
       downloadUpdate: async () => {

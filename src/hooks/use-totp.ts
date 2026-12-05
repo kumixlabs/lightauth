@@ -16,15 +16,15 @@ export function useTotp() {
   useEffect(() => {
     if (!activeWorkspaceId || !isTauri()) return;
 
-    refreshCodes();
+    void refreshCodes().catch(() => {});
 
     intervalRef.current = setInterval(() => {
       if (document.hidden) return; // pause IPC polling while window is minimized/occluded
-      refreshCodes();
+      void refreshCodes().catch(() => {});
     }, 1000);
 
     const onVisible = () => {
-      if (!document.hidden) refreshCodes();
+      if (!document.hidden) void refreshCodes().catch(() => {});
     };
     document.addEventListener("visibilitychange", onVisible);
 

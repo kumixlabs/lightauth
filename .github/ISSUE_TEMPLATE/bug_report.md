@@ -21,7 +21,7 @@ A clear and concise description of what you expected to happen.
 
 **Environment:**
 
-- LightAuth version: [e.g., 0.1.0]
+- LightAuth version: [e.g., 0.2.3]
 - OS: [e.g., Windows 11, macOS 15, Ubuntu 24.04]
 
 **Additional context**
