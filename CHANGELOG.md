@@ -35,7 +35,7 @@ All notable changes to LightAuth will be documented in this file.
 - **Vault & import integrity**: prevented `account.id` collisions and rebased `sort_order` in `vault_import`, updated `account_move` to append moved accounts at the destination workspace's `max_order + 1`, validated target workspaces and normalized secrets across account commands, sorted `workspace_export` by `sort_order`, tried all `rqrr` grids when decoding QR images, and bounds-checked fixed-width protobuf wire skips in `migration.rs`.
 - **Capabilities & docs**: removed redundant `core:window:allow-is-maximized` permission and aligned `README.md`, `AGENTS.md`, and `LightAuth-PRD.md` with Base UI, Windows portable artifacts, `480×720` minimum bounds, and platform vault/config paths.
 
-## 0.2.1 - 02-12-2026
+## [0.2.1] - 2026-12-02
 
 ### Changed
 
@@ -52,7 +52,7 @@ All notable changes to LightAuth will be documented in this file.
 - **Release workflow race condition**: updated `.github/workflows/release.yml` with `create-release` and `publish-release` jobs around `publish-tauri` (`releaseId` + direct GitHub Release Assets API upload for Windows portable `.exe`) so parallel matrix jobs never collide on release creation.
 - **Hardened store hydration, resets & browser-dev guards**: guarded `persist.merge` against corrupt non-object entries and stale ephemeral top-level flags (covered in `src/stores/app-store.test.ts`), propagated `resetSettings` errors in `SettingsModal` (`toastError`), and guarded Tauri IPC calls (`loadWorkspaces`, `useTotp`) outside Tauri.
 
-## 0.2.0 - 01-12-2026
+## [0.2.0] - 2026-12-01
 
 ### Changed
 
@@ -68,7 +68,7 @@ All notable changes to LightAuth will be documented in this file.
 - All three manifests' version sync enforced by `src/lib/version-sync.test.ts`; `removeUnusedCommands` strips unused Tauri commands from the binary.
 - **Window layout**: `html`, `body`, `#root` fill the window with `overflow: hidden` and `overscroll-behavior: none` (plus scroll containers) so touchpad scrolling no longer rubber-bands the app shell.
 
-## 0.1.7 - 26-11-2026
+## [0.1.7] - 2026-11-26
 
 ### Features
 
@@ -91,7 +91,7 @@ All notable changes to LightAuth will be documented in this file.
 - Remove system tray, close-to-tray and start-minimized settings — closing the window now quits LightAuth.
 - Remove unused commands, window permissions, and the unused log/opener plugins; deduplicate import logic between URI and QR paths.
 
-## 0.1.6 - 25-09-2026
+## [0.1.6] - 2026-09-25
 
 ### Features
 
@@ -108,7 +108,7 @@ All notable changes to LightAuth will be documented in this file.
 - Refactored QR decoding fallback chain to eliminate closure heap allocations and satisfy Clippy strict checks.
 - Unified `account_import_uri` return signature to return structured `ImportResult` (imported/skipped counts).
 
-## 0.1.5 - 22-09-2026
+## [0.1.5] - 2026-09-22
 
 ### Features
 
@@ -123,7 +123,7 @@ All notable changes to LightAuth will be documented in this file.
 - Error toast on complete URI batch import failure.
 - QR import returns detailed count (imported/skipped) instead of single account.
 
-## 0.1.4 - 21-09-2026
+## [0.1.4] - 2026-09-21
 
 ### Features
 
@@ -137,13 +137,13 @@ All notable changes to LightAuth will be documented in this file.
 - Error toast notification when batch URI import fails completely.
 - Removed unused `dialog:allow-ask` capability.
 
-## 0.1.3 - 21-09-2026
+## [0.1.3] - 2026-09-21
 
 ### Fixes
 
 - Add `createUpdaterArtifacts: true` to bundle config — enables `.sig` files and `latest.json` generation for auto-updater.
 
-## 0.1.2 - 21-09-2026
+## [0.1.2] - 2026-09-21
 
 ### Fixes
 
@@ -158,7 +158,7 @@ All notable changes to LightAuth will be documented in this file.
 - Merged duplicate `loadAccounts` / `refreshCodes` store actions.
 - Version sync across all manifests (`package.json`, `tauri.conf.json`, `Cargo.toml`).
 
-## 0.1.0 - 21-09-2026
+## [0.1.0] - 2026-09-21
 
 Initial release.
 
