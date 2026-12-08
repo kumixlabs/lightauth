@@ -73,7 +73,7 @@ function SettingRow({
 
 const DIVIDER = <div className="border-border border-t" />;
 
-export function SettingsModal() {
+export function SettingsDialog() {
   const t = useTranslations("Settings");
   const appT = useTranslations("App");
   const open = useStore((s) => s.settingsOpen);
@@ -195,7 +195,7 @@ export function SettingsModal() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton
-          className="border-border w-110 max-w-[92vw] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[92vw]"
+          className="border-border w-140 max-w-[92vw] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[92vw]"
         >
           <DialogTitle className="sr-only">{t("title")}</DialogTitle>
           <DialogDescription className="sr-only">{t("description")}</DialogDescription>
@@ -203,14 +203,14 @@ export function SettingsModal() {
             <Settings className="text-muted-foreground size-5 shrink-0" />
             <div className="min-w-0">
               <h2 className="text-base font-semibold">{t("title")}</h2>
-              <p className="text-muted-foreground text-xs">{t("description")}</p>
+              <p className="text-muted-foreground truncate text-xs">{t("description")}</p>
             </div>
           </div>
 
           <div className="max-h-[70vh] min-w-0 overflow-y-auto overscroll-none px-5 pb-4">
             <SectionTitle>{t("general")}</SectionTitle>
             <SettingRow icon={Globe} label={t("language")} hint={t("languageHint")}>
-              <div className="w-36">
+              <div className="w-52">
                 <MorphSelect
                   value={settings.locale}
                   onValueChange={(v) => v && updateSettings({ locale: v as Locale })}
@@ -227,7 +227,7 @@ export function SettingsModal() {
             </SettingRow>
             {DIVIDER}
             <SettingRow icon={SunMoon} label={t("appearance")} hint={t("appearanceHint")}>
-              <div className="w-36">
+              <div className="w-52">
                 <MorphSelect
                   value={settings.theme}
                   onValueChange={(v) => v && updateSettings({ theme: v as Theme })}
@@ -250,7 +250,7 @@ export function SettingsModal() {
               label={t("autoClearClipboard")}
               hint={t("autoClearClipboardHint")}
             >
-              <div className="w-24">
+              <div className="w-52">
                 <MorphSelect
                   value={String(settings.clipboardAutoClear)}
                   onValueChange={(v) => v && updateSettings({ clipboardAutoClear: Number(v) })}
@@ -522,7 +522,7 @@ function UpdateCheckerRow() {
           <div className="min-w-0">
             <p className="text-sm font-medium">{t("appVersion", { version: __APP_VERSION__ })}</p>
             <p
-              className={`text-xs ${
+              className={`truncate text-xs ${
                 checkError || updateError ? "text-destructive" : "text-muted-foreground"
               }`}
             >

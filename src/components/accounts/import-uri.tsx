@@ -99,29 +99,31 @@ export function ImportUriDialog({ open, onOpenChange }: ImportUriDialogProps) {
         }
       }}
     >
-      <DialogContent className="max-h-[80vh] max-w-105 overflow-y-auto overscroll-none">
-        <DialogHeader>
-          <DialogTitle>{t("title")}</DialogTitle>
+      <DialogContent className="border-border max-h-[80vh] max-w-105 gap-0 overflow-hidden rounded-xl p-0 sm:max-w-105">
+        <DialogHeader className="border-border border-b px-5 py-4 pr-12">
+          <DialogTitle className="text-base font-semibold">{t("title")}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="import-uri-input">{t("label")}</Label>
-            <Textarea
-              id="import-uri-input"
-              placeholder={t("placeholder")}
-              value={uris}
-              onChange={(e) => setUris(e.target.value)}
-              rows={5}
-              className="font-mono text-xs wrap-anywhere break-all"
-              autoFocus
-            />
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+          <div className="max-h-[calc(80vh-8.5rem)] space-y-3 overflow-y-auto overscroll-none px-5 py-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="import-uri-input">{t("label")}</Label>
+              <Textarea
+                id="import-uri-input"
+                placeholder={t("placeholder")}
+                value={uris}
+                onChange={(e) => setUris(e.target.value)}
+                rows={5}
+                className="font-mono text-xs wrap-anywhere break-all"
+                autoFocus
+              />
+            </div>
+            {error && <p className="text-destructive text-xs whitespace-pre-wrap">{error}</p>}
           </div>
-          {error && <p className="text-destructive text-xs whitespace-pre-wrap">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <DialogFooter className="border-border bg-muted/20 m-0 flex flex-row items-center justify-end gap-2 rounded-none border-t px-5 py-3">
+            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
               {t("cancel")}
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" size="sm" disabled={loading}>
               {loading ? t("importing") : t("import")}
             </Button>
           </DialogFooter>

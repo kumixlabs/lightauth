@@ -2,6 +2,14 @@
 
 All notable changes to LightAuth will be documented in this file.
 
+## [0.2.4] - 2026-12-08
+
+### Changed
+
+- Renamed `SettingsModal` (`src/components/settings/settings-modal.tsx`) to `SettingsDialog` (`src/components/settings/settings-dialog.tsx`) and aligned width (`w-140`), `w-52` selects, and truncated header/update status text with `lightread` and `tauri-template`.
+- Aligned `AccountForm`, `ImportUriDialog`, `ShareAccountDialog`, `TitleBar`'s New Workspace dialog, the import progress dialog in `src/App.tsx`, and `AboutDialog` with unified studio dialog chrome (`border-border`, `rounded-xl`, bordered header, `bg-muted/20` footer).
+- Updated `@kumix/ui` (`0.9.0`), `@fontsource-variable/geist` (`5.3.1`), `lucide-react` (`1.88.0`), `use-intl` (`4.15.2`), and transitive Rust lock dependencies.
+
 ## [0.2.3] - 2026-12-05
 
 ### Fixed

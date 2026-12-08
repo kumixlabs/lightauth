@@ -123,17 +123,17 @@ export function ShareAccountDialog({ open, onOpenChange, account }: ShareAccount
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-95 overflow-y-auto overscroll-none">
-        <DialogHeader>
-          <DialogTitle>{t("title")}</DialogTitle>
+      <DialogContent className="border-border max-h-[85vh] max-w-95 gap-0 overflow-hidden rounded-xl p-0 sm:max-w-95">
+        <DialogHeader className="border-border min-w-0 border-b px-5 py-4 pr-12">
+          <DialogTitle className="text-base font-semibold">{t("title")}</DialogTitle>
           {account && (
-            <DialogDescription className="truncate">
+            <DialogDescription className="truncate text-xs">
               {account.account ? `${account.issuer} — ${account.account}` : account.issuer}
             </DialogDescription>
           )}
         </DialogHeader>
 
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex max-h-[calc(85vh-9rem)] flex-col items-center gap-3 overflow-y-auto overscroll-none px-5 py-4">
           {loading ? (
             <div className="flex h-48 items-center justify-center">
               <Loader2
@@ -200,8 +200,8 @@ export function ShareAccountDialog({ open, onOpenChange, account }: ShareAccount
           ) : null}
         </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="border-border bg-muted/20 m-0 flex flex-row items-center justify-end gap-2 rounded-none border-t px-5 py-3">
+          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             {t("close")}
           </Button>
         </DialogFooter>

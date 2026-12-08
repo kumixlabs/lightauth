@@ -122,148 +122,152 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-105 overflow-y-auto overscroll-none">
-        <DialogHeader>
-          <DialogTitle>{isEditing ? t("edit") : t("add")}</DialogTitle>
+      <DialogContent className="border-border max-h-[85vh] max-w-105 gap-0 overflow-hidden rounded-xl p-0 sm:max-w-105">
+        <DialogHeader className="border-border border-b px-5 py-4 pr-12">
+          <DialogTitle className="text-base font-semibold">
+            {isEditing ? t("edit") : t("add")}
+          </DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="issuer">{t("issuer")}</Label>
-            <Input
-              id="issuer"
-              placeholder={t("issuerPlaceholder")}
-              value={issuer}
-              onChange={(e) => setIssuer(e.target.value)}
-              autoFocus
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="account-name">{t("account")}</Label>
-            <Input
-              id="account-name"
-              placeholder={t("accountPlaceholder")}
-              value={accountName}
-              onChange={(e) => setAccountName(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="secret">{isEditing ? t("secretReadonly") : t("secret")}</Label>
-            <div className="relative">
-              <Input
-                id="secret"
-                type={showSecret ? "text" : "password"}
-                placeholder={t("secretPlaceholder")}
-                value={secret}
-                onChange={(e) => setSecret(sanitizeSecret(e.target.value))}
-                className="pr-9 font-mono text-sm"
-                disabled={isEditing}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 -translate-y-1/2"
-                aria-label={showSecret ? t("hideSecret") : t("showSecret")}
-                title={showSecret ? t("hideSecret") : t("showSecret")}
-                onClick={() => setShowSecret((v) => !v)}
-              >
-                {showSecret ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              </Button>
-            </div>
-          </div>
-
-          {isEditing && workspaces.length > 1 && (
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+          <div className="max-h-[calc(85vh-8.5rem)] space-y-3 overflow-y-auto overscroll-none px-5 py-4">
             <div className="space-y-1.5">
-              <Label>{t("workspace")}</Label>
-              <MorphSelect value={workspaceId} onValueChange={(v) => v && setWorkspaceId(v)}>
-                <MorphSelectTrigger>
-                  <MorphSelectValue />
-                </MorphSelectTrigger>
-                <MorphSelectContent>
-                  {workspaces.map((ws) => (
-                    <MorphSelectItem key={ws.id} value={ws.id}>
-                      {ws.name}
-                    </MorphSelectItem>
-                  ))}
-                </MorphSelectContent>
-              </MorphSelect>
+              <Label htmlFor="issuer">{t("issuer")}</Label>
+              <Input
+                id="issuer"
+                placeholder={t("issuerPlaceholder")}
+                value={issuer}
+                onChange={(e) => setIssuer(e.target.value)}
+                autoFocus
+              />
             </div>
-          )}
+            <div className="space-y-1.5">
+              <Label htmlFor="account-name">{t("account")}</Label>
+              <Input
+                id="account-name"
+                placeholder={t("accountPlaceholder")}
+                value={accountName}
+                onChange={(e) => setAccountName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="secret">{isEditing ? t("secretReadonly") : t("secret")}</Label>
+              <div className="relative">
+                <Input
+                  id="secret"
+                  type={showSecret ? "text" : "password"}
+                  placeholder={t("secretPlaceholder")}
+                  value={secret}
+                  onChange={(e) => setSecret(sanitizeSecret(e.target.value))}
+                  className="pr-9 font-mono text-sm"
+                  disabled={isEditing}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 -translate-y-1/2"
+                  aria-label={showSecret ? t("hideSecret") : t("showSecret")}
+                  title={showSecret ? t("hideSecret") : t("showSecret")}
+                  onClick={() => setShowSecret((v) => !v)}
+                >
+                  {showSecret ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                </Button>
+              </div>
+            </div>
 
-          {!isEditing && (
-            <div className="space-y-2 pt-0.5">
-              <button
-                type="button"
-                aria-expanded={showAdvanced}
-                onClick={() => setShowAdvanced((v) => !v)}
-                className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs font-medium"
-              >
-                {showAdvanced ? (
-                  <ChevronUp className="size-3.5" />
-                ) : (
-                  <ChevronDown className="size-3.5" />
+            {isEditing && workspaces.length > 1 && (
+              <div className="space-y-1.5">
+                <Label>{t("workspace")}</Label>
+                <MorphSelect value={workspaceId} onValueChange={(v) => v && setWorkspaceId(v)}>
+                  <MorphSelectTrigger>
+                    <MorphSelectValue />
+                  </MorphSelectTrigger>
+                  <MorphSelectContent>
+                    {workspaces.map((ws) => (
+                      <MorphSelectItem key={ws.id} value={ws.id}>
+                        {ws.name}
+                      </MorphSelectItem>
+                    ))}
+                  </MorphSelectContent>
+                </MorphSelect>
+              </div>
+            )}
+
+            {!isEditing && (
+              <div className="space-y-2 pt-0.5">
+                <button
+                  type="button"
+                  aria-expanded={showAdvanced}
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs font-medium"
+                >
+                  {showAdvanced ? (
+                    <ChevronUp className="size-3.5" />
+                  ) : (
+                    <ChevronDown className="size-3.5" />
+                  )}
+                  {t("advancedOptions")}
+                </button>
+
+                {showAdvanced && (
+                  <div className="border-border bg-muted/30 grid grid-cols-3 gap-2 rounded-lg border p-2.5">
+                    <div className="space-y-1">
+                      <Label className="text-xs">{t("algorithm")}</Label>
+                      <MorphSelect
+                        value={algorithm}
+                        onValueChange={(v) => v && setAlgorithm(v as "SHA1" | "SHA256" | "SHA512")}
+                      >
+                        <MorphSelectTrigger className="h-8 text-xs">
+                          <MorphSelectValue />
+                        </MorphSelectTrigger>
+                        <MorphSelectContent>
+                          <MorphSelectItem value="SHA1">SHA1</MorphSelectItem>
+                          <MorphSelectItem value="SHA256">SHA256</MorphSelectItem>
+                          <MorphSelectItem value="SHA512">SHA512</MorphSelectItem>
+                        </MorphSelectContent>
+                      </MorphSelect>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">{t("digits")}</Label>
+                      <MorphSelect
+                        value={digits}
+                        onValueChange={(v) => v && setDigits(v as "6" | "8")}
+                      >
+                        <MorphSelectTrigger className="h-8 text-xs">
+                          <MorphSelectValue />
+                        </MorphSelectTrigger>
+                        <MorphSelectContent>
+                          <MorphSelectItem value="6">6</MorphSelectItem>
+                          <MorphSelectItem value="8">8</MorphSelectItem>
+                        </MorphSelectContent>
+                      </MorphSelect>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="account-period" className="text-xs">
+                        {t("period")}
+                      </Label>
+                      <Input
+                        id="account-period"
+                        type="number"
+                        min={5}
+                        max={300}
+                        value={period}
+                        onChange={(e) => setPeriod(e.target.value)}
+                        className="h-8 text-xs tabular-nums"
+                      />
+                    </div>
+                  </div>
                 )}
-                {t("advancedOptions")}
-              </button>
+              </div>
+            )}
 
-              {showAdvanced && (
-                <div className="border-border bg-muted/30 grid grid-cols-3 gap-2 rounded-lg border p-2.5">
-                  <div className="space-y-1">
-                    <Label className="text-xs">{t("algorithm")}</Label>
-                    <MorphSelect
-                      value={algorithm}
-                      onValueChange={(v) => v && setAlgorithm(v as "SHA1" | "SHA256" | "SHA512")}
-                    >
-                      <MorphSelectTrigger className="h-8 text-xs">
-                        <MorphSelectValue />
-                      </MorphSelectTrigger>
-                      <MorphSelectContent>
-                        <MorphSelectItem value="SHA1">SHA1</MorphSelectItem>
-                        <MorphSelectItem value="SHA256">SHA256</MorphSelectItem>
-                        <MorphSelectItem value="SHA512">SHA512</MorphSelectItem>
-                      </MorphSelectContent>
-                    </MorphSelect>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">{t("digits")}</Label>
-                    <MorphSelect
-                      value={digits}
-                      onValueChange={(v) => v && setDigits(v as "6" | "8")}
-                    >
-                      <MorphSelectTrigger className="h-8 text-xs">
-                        <MorphSelectValue />
-                      </MorphSelectTrigger>
-                      <MorphSelectContent>
-                        <MorphSelectItem value="6">6</MorphSelectItem>
-                        <MorphSelectItem value="8">8</MorphSelectItem>
-                      </MorphSelectContent>
-                    </MorphSelect>
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="account-period" className="text-xs">
-                      {t("period")}
-                    </Label>
-                    <Input
-                      id="account-period"
-                      type="number"
-                      min={5}
-                      max={300}
-                      value={period}
-                      onChange={(e) => setPeriod(e.target.value)}
-                      className="h-8 text-xs tabular-nums"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {error && <p className="text-destructive text-sm">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {error && <p className="text-destructive text-sm">{error}</p>}
+          </div>
+          <DialogFooter className="border-border bg-muted/20 m-0 flex flex-row items-center justify-end gap-2 rounded-none border-t px-5 py-3">
+            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
               {t("cancel")}
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" size="sm" disabled={loading}>
               {loading ? t("saving") : isEditing ? t("save") : t("submit")}
             </Button>
           </DialogFooter>

@@ -495,12 +495,14 @@ export function TitleBar() {
           if (!v) setWorkspaceName("");
         }}
       >
-        <DialogContent className="max-w-90">
-          <DialogHeader>
-            <DialogTitle>{t("Header.newWorkspace")}</DialogTitle>
+        <DialogContent className="border-border max-w-90 gap-0 overflow-hidden rounded-xl p-0 sm:max-w-90">
+          <DialogHeader className="border-border border-b px-5 py-4 pr-12">
+            <DialogTitle className="text-base font-semibold">
+              {t("Header.newWorkspace")}
+            </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreateWorkspace} className="space-y-4">
-            <div className="space-y-1.5">
+          <form onSubmit={handleCreateWorkspace} className="flex flex-col">
+            <div className="space-y-1.5 px-5 py-4">
               <Label htmlFor="ws-name">{t("Header.workspaceName")}</Label>
               <Input
                 id="ws-name"
@@ -511,11 +513,16 @@ export function TitleBar() {
                 required
               />
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+            <DialogFooter className="border-border bg-muted/20 m-0 flex flex-row items-center justify-end gap-2 rounded-none border-t px-5 py-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDialogOpen(false)}
+              >
                 {t("Header.cancel")}
               </Button>
-              <Button type="submit" disabled={!workspaceName.trim() || creatingWorkspace}>
+              <Button type="submit" size="sm" disabled={!workspaceName.trim() || creatingWorkspace}>
                 {creatingWorkspace ? t("Header.creating") : t("Header.create")}
               </Button>
             </DialogFooter>

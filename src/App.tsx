@@ -18,7 +18,7 @@ import { AccountList } from "@/components/accounts/account-list";
 import { ImportUriDialog } from "@/components/accounts/import-uri";
 import { ShareAccountDialog } from "@/components/accounts/share-account-dialog";
 import { TitleBar } from "@/components/layout/title-bar";
-import { SettingsModal } from "@/components/settings/settings-modal";
+import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { SearchBar } from "@/components/shared/search-bar";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
@@ -312,7 +312,10 @@ export default function App() {
 
           {/* Import progress dialog */}
           <Dialog open={importing} onOpenChange={() => {}}>
-            <DialogContent className="max-w-56 sm:max-w-56" showCloseButton={false}>
+            <DialogContent
+              className="border-border max-w-56 rounded-xl p-5 sm:max-w-56"
+              showCloseButton={false}
+            >
               <div className="flex flex-col items-center gap-3 py-2">
                 <Loader2 className="text-primary size-8 animate-spin" />
                 <DialogTitle className="text-center text-sm font-medium">
@@ -325,7 +328,7 @@ export default function App() {
             </DialogContent>
           </Dialog>
         </div>
-        <SettingsModal />
+        <SettingsDialog />
         <ToastContainer position="bottom-right" />
       </TooltipProvider>
     </SoundProvider>
