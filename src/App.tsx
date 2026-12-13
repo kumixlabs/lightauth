@@ -23,24 +23,11 @@ import { SearchBar } from "@/components/shared/search-bar";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
 import { useTotp } from "@/hooks/use-totp";
-import { isTauri, openFileDialog, supportsInAppUpdates } from "@/lib/tauri";
+import { hasBlockingModal } from "@/lib/modal";
+import { isTauri, openFileDialog } from "@/lib/tauri";
 import { useStore } from "@/stores/app-store";
 
 const QR_IMAGE_EXT = /\.(png|jpe?g|bmp|webp)$/i;
-
-function hasBlockingModal(): boolean {
-  const s = useStore.getState();
-  return Boolean(
-    s.settingsOpen ||
-      s.addAccountOpen ||
-      s.importUriOpen ||
-      s.editingAccount ||
-      s.sharingAccount ||
-      document.querySelector(
-        '[role="dialog"][aria-modal="true"]:not([data-closed]), [role="alertdialog"]:not([data-closed])',
-      ),
-  );
-}
 
 export default function App() {
   useTheme();
@@ -70,8 +57,9 @@ export default function App() {
   useEffect(() => {
     if (import.meta.env.DEV || !isTauri()) return;
     let active = true;
-    void supportsInAppUpdates()
-      .then((supported) => (supported && active ? useStore.getState().checkForUpdates() : false))
+    void useStore
+      .getState()
+      .checkForUpdates()
       .then((available) => (available && active ? useStore.getState().downloadUpdate() : undefined))
       .catch(() => {});
     return () => {

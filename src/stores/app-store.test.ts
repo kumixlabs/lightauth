@@ -98,6 +98,17 @@ describe("app-store", () => {
     expect(state.settings.locale).toBe("en");
   });
 
+  it("shares concurrent update checks", async () => {
+    isTauriVal = true;
+    const check = mock(async () => null);
+    checkImpl = check;
+    const { checkForUpdates } = useStore.getState();
+    const first = checkForUpdates();
+    expect(checkForUpdates()).toBe(first);
+    await first;
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
   it("fills new setting keys from defaults and drops invalid values when persisted state is older", async () => {
     // Unknown theme/locale must fall back to defaults (current state before
     // first hydration) instead of crashing IntlProvider

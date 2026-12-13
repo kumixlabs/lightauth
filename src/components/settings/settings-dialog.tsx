@@ -414,7 +414,7 @@ export function SettingsDialog() {
         title={t("deleteWorkspaceTitle")}
         description={t("deleteWorkspaceDescription", { name: workspaceToDelete?.name ?? "" })}
         confirmText={t("delete")}
-        cancelText={t("resetDialogCancel")}
+        cancelText={t("cancel")}
         onConfirm={async () => {
           if (!workspaceToDelete) return;
           const ws = workspaceToDelete;

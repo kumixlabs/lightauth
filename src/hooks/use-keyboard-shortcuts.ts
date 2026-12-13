@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { hasBlockingModal } from "@/lib/modal";
 import { isTauri } from "@/lib/tauri";
 import { useStore } from "@/stores/app-store";
 
@@ -35,22 +36,12 @@ export function useKeyboardShortcuts() {
       if (!mod || e.altKey || e.shiftKey) return;
       // Ctrl/Cmd+letter shortcuts must not fire while a dialog is open, or
       // they would interrupt typing in its inputs.
-      const s = useStore.getState();
-      const inModal =
-        s.settingsOpen ||
-        s.addAccountOpen ||
-        s.importUriOpen ||
-        !!s.editingAccount ||
-        !!s.sharingAccount ||
-        Boolean(
-          document.querySelector(
-            '[role="dialog"][aria-modal="true"]:not([data-closed]), [role="alertdialog"]:not([data-closed])',
-          ),
-        );
-      if (inModal) {
+      if (hasBlockingModal()) {
         if (prodDesktop && key === "f") e.preventDefault();
         return;
       }
+
+      const s = useStore.getState();
 
       if (key >= "1" && key <= "9") {
         // Ctrl+1..9 → switch workspace

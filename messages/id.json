@@ -178,10 +178,9 @@
     "downloadingUpdateWithTotal": "Mengunduh pembaruan — {received} / {total}",
     "restartToInstall": "v{version} selesai diunduh — klik Mulai ulang untuk memasang",
     "updateAvailable": "Pembaruan tersedia: v{version}",
+    "updateFailed": "Pembaruan gagal: {error}",
     "upToDateStatus": "Anda sudah menggunakan versi terbaru",
     "checkGitHubHint": "Periksa pembaruan di GitHub Releases",
-    "updateFailed": "Pembaruan gagal: {error}",
-    "checkUpdateFailed": "Gagal memeriksa pembaruan",
     "restartToUpdate": "Mulai ulang untuk memperbarui",
     "downloadTo": "Unduh v{version}",
     "tryAgain": "Coba lagi",
@@ -189,8 +188,9 @@
     "updating": "Memperbarui...",
     "upToDate": "Sudah terbaru",
     "checkUpdates": "Periksa pembaruan",
-    "close": "Tutup",
+    "checkUpdateFailed": "Gagal memeriksa pembaruan",
     "reset": "Reset ke default",
+    "close": "Tutup",
     "resetDialogTitle": "Reset Pengaturan",
     "resetDialogDescription": "Kembalikan semua pengaturan dan ukuran jendela ke nilai awal? Akun dan ruang kerja tetap disimpan.",
     "resetDialogConfirm": "Reset",
@@ -201,6 +201,7 @@
     "lastWorkspace": "Ruang kerja terakhir tidak dapat dihapus",
     "workspaceDeleted": "Ruang kerja dihapus",
     "deleteWorkspaceTitle": "Hapus Ruang Kerja",
-    "deleteWorkspaceDescription": "Hapus ruang kerja \"{name}\" beserta semua akunnya? Tindakan ini tidak dapat dibatalkan."
+    "deleteWorkspaceDescription": "Hapus ruang kerja \"{name}\" beserta semua akunnya? Tindakan ini tidak dapat dibatalkan.",
+    "cancel": "Batal"
   }
 }

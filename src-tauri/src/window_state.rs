@@ -149,14 +149,8 @@ pub fn update_window_geometry(window: &WebviewWindow, force_flush: bool) {
     if force_flush || now.saturating_sub(last) >= 1 {
         mgr.last_saved.store(now, Ordering::Relaxed);
         if let Ok(path) = get_window_state_path(app) {
-            if let Some(parent) = path.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
             if let Ok(json) = serde_json::to_string(&to_save) {
-                let tmp = path.with_extension("json.tmp");
-                if std::fs::write(&tmp, json).is_ok() {
-                    let _ = std::fs::rename(&tmp, &path);
-                }
+                let _ = crate::vault::storage::write_atomic(&path, &json);
             }
         }
     }

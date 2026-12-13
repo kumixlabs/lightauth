@@ -85,7 +85,7 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
     }
 
     const parsedPeriod = Number.parseInt(period, 10);
-    if (!isEditing && (!Number.isFinite(parsedPeriod) || parsedPeriod < 5 || parsedPeriod > 300)) {
+    if (!Number.isFinite(parsedPeriod) || parsedPeriod < 5 || parsedPeriod > 300) {
       setError(t("invalidPeriod"));
       return;
     }
@@ -98,6 +98,9 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
           issuer: issuer.trim(),
           account: accountName.trim(),
           secret: cleanSecret,
+          algorithm,
+          digits: digits === "8" ? 8 : 6,
+          period: parsedPeriod,
         });
         if (workspaceId && workspaceId !== account.workspace_id) {
           await moveAccount(account.id, workspaceId);
@@ -193,73 +196,71 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
               </div>
             )}
 
-            {!isEditing && (
-              <div className="space-y-2 pt-0.5">
-                <button
-                  type="button"
-                  aria-expanded={showAdvanced}
-                  onClick={() => setShowAdvanced((v) => !v)}
-                  className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs font-medium"
-                >
-                  {showAdvanced ? (
-                    <ChevronUp className="size-3.5" />
-                  ) : (
-                    <ChevronDown className="size-3.5" />
-                  )}
-                  {t("advancedOptions")}
-                </button>
-
-                {showAdvanced && (
-                  <div className="border-border bg-muted/30 grid grid-cols-3 gap-2 rounded-lg border p-2.5">
-                    <div className="space-y-1">
-                      <Label className="text-xs">{t("algorithm")}</Label>
-                      <MorphSelect
-                        value={algorithm}
-                        onValueChange={(v) => v && setAlgorithm(v as "SHA1" | "SHA256" | "SHA512")}
-                      >
-                        <MorphSelectTrigger className="h-8 text-xs">
-                          <MorphSelectValue />
-                        </MorphSelectTrigger>
-                        <MorphSelectContent>
-                          <MorphSelectItem value="SHA1">SHA1</MorphSelectItem>
-                          <MorphSelectItem value="SHA256">SHA256</MorphSelectItem>
-                          <MorphSelectItem value="SHA512">SHA512</MorphSelectItem>
-                        </MorphSelectContent>
-                      </MorphSelect>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">{t("digits")}</Label>
-                      <MorphSelect
-                        value={digits}
-                        onValueChange={(v) => v && setDigits(v as "6" | "8")}
-                      >
-                        <MorphSelectTrigger className="h-8 text-xs">
-                          <MorphSelectValue />
-                        </MorphSelectTrigger>
-                        <MorphSelectContent>
-                          <MorphSelectItem value="6">6</MorphSelectItem>
-                          <MorphSelectItem value="8">8</MorphSelectItem>
-                        </MorphSelectContent>
-                      </MorphSelect>
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="account-period" className="text-xs">
-                        {t("period")}
-                      </Label>
-                      <Input
-                        id="account-period"
-                        type="number"
-                        min={5}
-                        max={300}
-                        value={period}
-                        onChange={(e) => setPeriod(e.target.value)}
-                        className="h-8 text-xs tabular-nums"
-                      />
-                    </div>
-                  </div>
+            <div className="space-y-2 pt-0.5">
+              <button
+                type="button"
+                aria-expanded={showAdvanced}
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs font-medium"
+              >
+                {showAdvanced ? (
+                  <ChevronUp className="size-3.5" />
+                ) : (
+                  <ChevronDown className="size-3.5" />
                 )}
-              </div>
-            )}
+                {t("advancedOptions")}
+              </button>
+
+              {showAdvanced && (
+                <div className="border-border bg-muted/30 grid grid-cols-3 gap-2 rounded-lg border p-2.5">
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("algorithm")}</Label>
+                    <MorphSelect
+                      value={algorithm}
+                      onValueChange={(v) => v && setAlgorithm(v as "SHA1" | "SHA256" | "SHA512")}
+                    >
+                      <MorphSelectTrigger className="h-8 text-xs">
+                        <MorphSelectValue />
+                      </MorphSelectTrigger>
+                      <MorphSelectContent>
+                        <MorphSelectItem value="SHA1">SHA1</MorphSelectItem>
+                        <MorphSelectItem value="SHA256">SHA256</MorphSelectItem>
+                        <MorphSelectItem value="SHA512">SHA512</MorphSelectItem>
+                      </MorphSelectContent>
+                    </MorphSelect>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("digits")}</Label>
+                    <MorphSelect
+                      value={digits}
+                      onValueChange={(v) => v && setDigits(v as "6" | "8")}
+                    >
+                      <MorphSelectTrigger className="h-8 text-xs">
+                        <MorphSelectValue />
+                      </MorphSelectTrigger>
+                      <MorphSelectContent>
+                        <MorphSelectItem value="6">6</MorphSelectItem>
+                        <MorphSelectItem value="8">8</MorphSelectItem>
+                      </MorphSelectContent>
+                    </MorphSelect>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="account-period" className="text-xs">
+                      {t("period")}
+                    </Label>
+                    <Input
+                      id="account-period"
+                      type="number"
+                      min={5}
+                      max={300}
+                      value={period}
+                      onChange={(e) => setPeriod(e.target.value)}
+                      className="h-8 text-xs tabular-nums"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
 
             {error && <p className="text-destructive text-sm">{error}</p>}
           </div>

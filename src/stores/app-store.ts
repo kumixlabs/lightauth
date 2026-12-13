@@ -58,6 +58,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 let stagedUpdate: Update | null = null;
 let stagedDownloaded = false;
 let updaterInFlight = false;
+let checking: Promise<boolean> | null = null;
 const UPDATE_CHECK_TIMEOUT_MS = 15_000;
 
 function setStagedUpdate(next: Update | null, downloaded: boolean) {
@@ -74,17 +75,9 @@ function formatError(err: unknown): string {
 
 async function ensureDownloaded(set: (partial: Partial<AppState>) => void): Promise<Update | null> {
   if (import.meta.env.DEV) return null;
-  let update = stagedUpdate;
-  if (!update) {
-    const found = await check({ timeout: UPDATE_CHECK_TIMEOUT_MS });
-    if (!found?.available) {
-      setStagedUpdate(null, false);
-      set({ updateAvailable: null, updatePendingRestart: false });
-      return null;
-    }
-    update = found;
-    setStagedUpdate(found, false);
-  }
+  if (!(await useStore.getState().checkForUpdates())) return null;
+  const update = stagedUpdate;
+  if (!update) return null;
   set({ updateAvailable: update.version });
   if (!stagedDownloaded) {
     set({ updateProgress: { received: 0, total: null } });
@@ -341,19 +334,17 @@ export const useStore = create<AppState>()(
       setEditingAccount: (account) => set({ editingAccount: account }),
       setSharingAccount: (account) => set({ sharingAccount: account }),
 
-      checkForUpdates: async () => {
-        if (!isTauri() || (!import.meta.env.DEV && !(await supportsInAppUpdates()))) {
-          set({ updateUnsupported: true, updateError: null });
-          return false;
-        }
-        if (updaterInFlight) return Boolean(stagedUpdate && get().updateAvailable);
-        // Already resolved this launch: skip the duplicate network check.
-        if (stagedUpdate && get().updateAvailable) {
-          set({ updateError: null });
-          return true;
-        }
-        updaterInFlight = true;
-        try {
+      checkForUpdates: () => {
+        checking ??= (async () => {
+          if (!isTauri() || (!import.meta.env.DEV && !(await supportsInAppUpdates()))) {
+            set({ updateUnsupported: true, updateError: null });
+            return false;
+          }
+          // Already resolved this launch: skip the duplicate network check.
+          if (stagedUpdate && get().updateAvailable) {
+            set({ updateError: null });
+            return true;
+          }
           const update = await check({ timeout: UPDATE_CHECK_TIMEOUT_MS });
           if (!update?.available) {
             setStagedUpdate(null, false);
@@ -362,15 +353,16 @@ export const useStore = create<AppState>()(
           }
           if (import.meta.env.DEV) {
             // A dev build can inspect available releases without staging an installer.
-            await update.close?.()?.catch(() => {});
+            await update.close?.().catch(() => {});
           } else {
             setStagedUpdate(update, false);
           }
           set({ updateAvailable: update.version, updateError: null, updateUnsupported: false });
           return true;
-        } finally {
-          updaterInFlight = false;
-        }
+        })().finally(() => {
+          checking = null;
+        });
+        return checking;
       },
 
       downloadUpdate: async () => {

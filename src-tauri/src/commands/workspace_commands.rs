@@ -1,10 +1,9 @@
 use tauri::State;
 
-use super::account_commands::{has_duplicate_account, next_account_sort_order};
+use super::account_commands::import_accounts;
 use crate::state::AppState;
-use crate::totp::generator::{generate_code, sanitize_secret};
 use crate::vault::storage;
-use crate::vault::types::{Account, ImportResult, Vault, Workspace};
+use crate::vault::types::{AccountInput, ImportResult, Vault, Workspace};
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct WorkspaceAccountExport {
@@ -181,45 +180,21 @@ pub fn import_workspace_accounts(
     if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
         return Err("Target workspace not found".into());
     }
-
-    let mut imported = 0u32;
-    let mut skipped = 0u32;
-    let now = chrono::Utc::now().to_rfc3339();
-
-    for acc in incoming_accounts {
-        let clean_secret = sanitize_secret(&acc.secret);
-        if generate_code(&clean_secret, &acc.algorithm, acc.digits, acc.period).is_err() {
-            skipped += 1;
-            continue;
-        }
-
-        if has_duplicate_account(
-            vault,
-            workspace_id,
-            &acc.issuer,
-            &acc.account,
-            &clean_secret,
-        ) {
-            skipped += 1;
-        } else {
-            vault.accounts.push(Account {
-                id: uuid::Uuid::new_v4().to_string(),
-                workspace_id: workspace_id.to_string(),
-                issuer: acc.issuer,
-                account: acc.account,
-                secret: clean_secret,
-                algorithm: acc.algorithm,
-                digits: acc.digits,
-                period: acc.period,
-                sort_order: next_account_sort_order(vault, workspace_id),
-                created_at: now.clone(),
-                updated_at: now.clone(),
-            });
-            imported += 1;
-        }
-    }
-
-    Ok(ImportResult { imported, skipped })
+    Ok(import_accounts(
+        vault,
+        workspace_id,
+        incoming_accounts
+            .into_iter()
+            .map(|a| AccountInput {
+                issuer: a.issuer,
+                account: a.account,
+                secret: a.secret,
+                algorithm: a.algorithm,
+                digits: a.digits,
+                period: a.period,
+            })
+            .collect(),
+    ))
 }
 
 #[tauri::command]

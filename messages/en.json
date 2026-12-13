@@ -178,10 +178,9 @@
     "downloadingUpdateWithTotal": "Downloading update — {received} / {total}",
     "restartToInstall": "v{version} downloaded — click Restart to install",
     "updateAvailable": "Update available: v{version}",
+    "updateFailed": "Update failed: {error}",
     "upToDateStatus": "You're on the latest version",
     "checkGitHubHint": "Check GitHub Releases for updates",
-    "updateFailed": "Update failed: {error}",
-    "checkUpdateFailed": "Failed to check for updates",
     "restartToUpdate": "Restart to update",
     "downloadTo": "Download v{version}",
     "tryAgain": "Try again",
@@ -189,8 +188,9 @@
     "updating": "Updating...",
     "upToDate": "Up to date",
     "checkUpdates": "Check updates",
-    "close": "Close",
+    "checkUpdateFailed": "Failed to check for updates",
     "reset": "Reset to defaults",
+    "close": "Close",
     "resetDialogTitle": "Reset Settings",
     "resetDialogDescription": "Restore all settings and window geometry to their default values? Accounts and workspaces are kept.",
     "resetDialogConfirm": "Reset",
@@ -201,6 +201,7 @@
     "lastWorkspace": "Cannot delete the last workspace",
     "workspaceDeleted": "Workspace deleted",
     "deleteWorkspaceTitle": "Delete Workspace",
-    "deleteWorkspaceDescription": "Delete workspace \"{name}\" and all its accounts? This action cannot be undone."
+    "deleteWorkspaceDescription": "Delete workspace \"{name}\" and all its accounts? This action cannot be undone.",
+    "cancel": "Cancel"
   }
 }

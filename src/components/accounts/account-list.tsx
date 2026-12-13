@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { Reorder } from "framer-motion";
 import {
   ArrowUpDown,
@@ -29,7 +28,9 @@ import {
   DropdownMenuTrigger,
 } from "@kumix/ui/ui/dropdown-menu";
 import { CountdownRing } from "@/components/shared/countdown-ring";
+import { copyText } from "@/lib/clipboard";
 import { formatCode, issuerInitial } from "@/lib/format";
+import { hasBlockingModal } from "@/lib/modal";
 import { useStore } from "@/stores/app-store";
 import type { AccountWithCode } from "@/types";
 
@@ -54,24 +55,19 @@ export function AccountList() {
   const [deleting, setDeleting] = useState(false);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const clearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
 
   const handleCopy = useCallback(
     async (id: string, code: string) => {
       try {
-        await writeText(code);
-      } catch {
-        try {
-          await navigator.clipboard.writeText(code);
-        } catch (err) {
-          toastError({
-            message: appT("commandFailed", {
-              error: err instanceof Error ? err.message : String(err),
-            }),
-          });
-          return;
-        }
+        await copyText(code);
+      } catch (err) {
+        toastError({
+          message: appT("commandFailed", {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        });
+        return;
       }
       setCopiedId(id);
       toastSuccess({ message: t("codeCopied") });
@@ -79,22 +75,6 @@ export function AccountList() {
       copiedTimer.current = setTimeout(() => {
         setCopiedId((curr) => (curr === id ? null : curr));
       }, 1500);
-
-      // Auto-clear clipboard
-      const autoClearSec = useStore.getState().settings.clipboardAutoClear;
-      if (autoClearSec > 0) {
-        if (clearTimer.current) clearTimeout(clearTimer.current);
-        clearTimer.current = setTimeout(async () => {
-          try {
-            const current = await readText();
-            if (current === code) {
-              await writeText("");
-            }
-          } catch {
-            // ignore
-          }
-        }, autoClearSec * 1000);
-      }
     },
     [t, appT],
   );
@@ -136,13 +116,7 @@ export function AccountList() {
     if (!reordering) return;
     const handler = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.key !== "Escape") return;
-      if (
-        document.querySelector(
-          '[role="dialog"][aria-modal="true"]:not([data-closed]), [role="alertdialog"]:not([data-closed])',
-        )
-      ) {
-        return;
-      }
+      if (hasBlockingModal()) return;
       setReordering(false);
     };
     window.addEventListener("keydown", handler);
@@ -194,11 +168,11 @@ export function AccountList() {
     [cancelLongPress],
   );
 
-  // Cleanup copied & auto-clear timers on unmount
+  // Clear the copied indicator timer on unmount; the clipboard auto-clear
+  // timer lives in copyText so it still fires after the list is gone.
   useEffect(() => {
     return () => {
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      if (clearTimer.current) clearTimeout(clearTimer.current);
     };
   }, []);
 

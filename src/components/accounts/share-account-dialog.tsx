@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { Check, Copy, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@kumix/ui/ui/dialog";
+import { copyText } from "@/lib/clipboard";
 import { useStore } from "@/stores/app-store";
 import type { AccountShare, AccountWithCode } from "@/types";
 
@@ -34,12 +34,10 @@ export function ShareAccountDialog({ open, onOpenChange, account }: ShareAccount
   const [showUri, setShowUri] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const clearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     return () => {
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      if (clearTimer.current) clearTimeout(clearTimer.current);
     };
   }, []);
 
@@ -88,35 +86,16 @@ export function ShareAccountDialog({ open, onOpenChange, account }: ShareAccount
 
   const handleCopyUri = async () => {
     if (!share) return;
-    const uri = share.uri;
     try {
-      await writeText(uri);
+      await copyText(share.uri);
     } catch {
-      try {
-        await navigator.clipboard.writeText(uri);
-      } catch {
-        toastError({ message: t("copyFailed") });
-        return;
-      }
+      toastError({ message: t("copyFailed") });
+      return;
     }
     setCopied(true);
     toastSuccess({ message: t("uriCopied") });
     if (copiedTimer.current) clearTimeout(copiedTimer.current);
     copiedTimer.current = setTimeout(() => setCopied(false), 1500);
-
-    const autoClearSec = useStore.getState().settings.clipboardAutoClear;
-    if (autoClearSec > 0) {
-      if (clearTimer.current) clearTimeout(clearTimer.current);
-      clearTimer.current = setTimeout(async () => {
-        try {
-          if ((await readText()) === uri) {
-            await writeText("");
-          }
-        } catch {
-          // ignore
-        }
-      }, autoClearSec * 1000);
-    }
   };
 
   const viewSize = share ? share.qr_size + QUIET_ZONE * 2 : 0;

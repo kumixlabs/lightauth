@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::vault::types::Vault;
@@ -21,7 +22,15 @@ pub fn write_atomic(path: &Path, data: &str) -> Result<(), String> {
         .map(|n| format!("{}.tmp", n.to_string_lossy()))
         .unwrap_or_else(|| "temp.tmp".to_string());
     let tmp_path = path.with_file_name(tmp_name);
-    fs::write(&tmp_path, data).map_err(|e| format!("Failed to write temp file: {e}"))?;
+    // Flush to disk before the swap: on NTFS a rename can land in the journal
+    // ahead of the file data, so a power cut here would leave an empty vault.
+    let mut file =
+        fs::File::create(&tmp_path).map_err(|e| format!("Failed to write temp file: {e}"))?;
+    file.write_all(data.as_bytes())
+        .map_err(|e| format!("Failed to write temp file: {e}"))?;
+    file.sync_all()
+        .map_err(|e| format!("Failed to flush temp file: {e}"))?;
+    drop(file);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -36,7 +45,8 @@ pub fn load_vault() -> Vault {
     if path.exists() {
         let mut last_err = None;
         let mut data = None;
-        for attempt in 0..3 {
+        // Long enough to outlast an antivirus scan holding the file at launch.
+        for attempt in 0..10 {
             match fs::read_to_string(&path) {
                 Ok(content) => {
                     data = Some(content);
@@ -44,16 +54,24 @@ pub fn load_vault() -> Vault {
                 }
                 Err(e) => {
                     last_err = Some(e);
-                    if attempt < 2 {
-                        std::thread::sleep(std::time::Duration::from_millis(50));
+                    if attempt < 9 {
+                        std::thread::sleep(std::time::Duration::from_millis(100));
                     }
                 }
             }
         }
         let Some(data) = data else {
-            // Never overwrite an unreadable vault file with an empty vault.
+            // Preserve it like a corrupt file so the next save cannot replace
+            // the real vault with the empty one we are about to hand out.
             if let Some(e) = last_err {
                 eprintln!("Failed to read vault at {}: {e}", path.display());
+            }
+            let bak = path.with_extension(format!("{}.json.bak", chrono::Utc::now().timestamp()));
+            if let Err(e) = fs::rename(&path, &bak) {
+                eprintln!(
+                    "Failed to preserve unreadable vault as {}: {e}",
+                    bak.display()
+                );
             }
             return Vault::default();
         };

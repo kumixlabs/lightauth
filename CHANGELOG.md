@@ -2,6 +2,29 @@
 
 All notable changes to LightAuth will be documented in this file.
 
+## [0.2.5] - 2026-12-13
+
+### Fixed
+
+- Full-vault import now always saves: a backup containing only empty workspaces imported zero accounts and was never persisted, so those workspaces vanished on the next launch.
+- An unreadable `vault.json` at launch is now preserved as `<timestamp>.json.bak` (same as a corrupt file) after a 10×100ms retry window instead of being silently replaced by an empty vault on the next save.
+- `storage::write_atomic` calls `sync_all()` before the rename so a power cut cannot leave a zero-length vault on NTFS.
+- Edit-account dialog now exposes algorithm / digits / period (`AccountPatch` already supported them) and validates period on every save; the delete-workspace confirm no longer borrows the reset-dialog cancel key.
+
+### Changed
+
+- Trimmed dependency features: `image` builds only `png`/`jpeg`/`webp`/`bmp` decoders (drops `rav1e`, `ravif`, `exr`, `tiff`, `gif`, `qoi`; 590 → 536 crates in `Cargo.lock`), `totp-rs` without `gen_secret`, `chrono` without `serde`.
+- `window_state.rs` reuses `storage::write_atomic` instead of its own temp-file rename.
+- `account_import_uri` / `account_import_qr` / `account_import_qr_bytes` share one `import_into_workspace` helper; `import_workspace_accounts` delegates to `import_accounts`; `account_create` uses `next_account_sort_order`.
+- Clipboard copy + auto-clear moved to `src/lib/clipboard.ts` (`copyText`) and the modal check to `src/lib/modal.ts` (`hasBlockingModal`), removing duplicated logic from `AccountList`, `ShareAccountDialog`, `App`, and `useKeyboardShortcuts`. The auto-clear timer now survives list unmounts.
+- Launch update check skips the redundant `supports_in_app_updates` round-trip (`checkForUpdates` already performs it).
+- Updater store: single-flight `checkForUpdates` (`checking` promise); `downloadUpdate` reuses its result instead of re-checking.
+- CI: `setup-bun` no longer overrides the version pinned in `packageManager`; `CODEOWNERS` and `capabilities/default.json` wording/order cleanup.
+
+### Added
+
+- Rust test `vault_import_adds_empty_workspaces_from_backup` covering the workspace-only backup case.
+
 ## [0.2.4] - 2026-12-08
 
 ### Changed

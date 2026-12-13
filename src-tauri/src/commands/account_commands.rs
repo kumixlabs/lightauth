@@ -172,15 +172,8 @@ pub fn account_create(
         return Err("Target workspace not found".into());
     }
     input.secret = sanitize_secret(&input.secret);
-    let max_order = vault
-        .accounts
-        .iter()
-        .filter(|a| a.workspace_id == workspace_id)
-        .map(|a| a.sort_order)
-        .max()
-        .unwrap_or(-1);
     let mut account = input_to_account(input, &workspace_id);
-    account.sort_order = max_order + 1;
+    account.sort_order = next_account_sort_order(&vault, &workspace_id);
     // Validate secret can generate a code
     generate_code(
         &account.secret,
@@ -278,16 +271,7 @@ pub fn account_import_uri(
     } else {
         vec![parse_otpauth_uri(uri)?]
     };
-
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
-    if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
-        return Err("Target workspace not found".into());
-    }
-    let result = import_accounts(&mut vault, &workspace_id, inputs);
-    if result.imported > 0 {
-        storage::save_vault(&vault)?;
-    }
-    Ok(result)
+    import_into_workspace(&state, &workspace_id, inputs)
 }
 
 #[tauri::command]
@@ -296,16 +280,8 @@ pub fn account_import_qr(
     path: String,
     state: State<AppState>,
 ) -> Result<ImportResult, String> {
-    let inputs = decode_qr_image(&PathBuf::from(&path))?;
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
-    if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
-        return Err("Target workspace not found".into());
-    }
-    let result = import_accounts(&mut vault, &workspace_id, inputs);
-    if result.imported > 0 {
-        storage::save_vault(&vault)?;
-    }
-    Ok(result)
+    let inputs = decode_qr_image(&PathBuf::from(path))?;
+    import_into_workspace(&state, &workspace_id, inputs)
 }
 
 #[tauri::command]
@@ -315,11 +291,19 @@ pub fn account_import_qr_bytes(
     state: State<AppState>,
 ) -> Result<ImportResult, String> {
     let inputs = decode_qr_bytes(&bytes)?;
+    import_into_workspace(&state, &workspace_id, inputs)
+}
+
+fn import_into_workspace(
+    state: &State<AppState>,
+    workspace_id: &str,
+    inputs: Vec<AccountInput>,
+) -> Result<ImportResult, String> {
     let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
     if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
         return Err("Target workspace not found".into());
     }
-    let result = import_accounts(&mut vault, &workspace_id, inputs);
+    let result = import_accounts(&mut vault, workspace_id, inputs);
     if result.imported > 0 {
         storage::save_vault(&vault)?;
     }

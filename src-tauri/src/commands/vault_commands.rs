@@ -108,9 +108,8 @@ pub fn vault_import(path: String, state: State<AppState>) -> Result<ImportResult
 
     let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
     let result = import_vault_data(&mut vault, incoming);
-    if result.imported > 0 {
-        storage::save_vault(&vault)?;
-    }
+    // A workspace-only backup imports zero accounts but still changes the vault.
+    storage::save_vault(&vault)?;
 
     Ok(result)
 }
@@ -178,5 +177,17 @@ mod tests {
         assert_eq!(vault.workspaces[1].sort_order, 1);
         assert_eq!(vault.accounts.len(), 2);
         assert_ne!(vault.accounts[1].id, "existing-id");
+    }
+
+    #[test]
+    fn vault_import_adds_empty_workspaces_from_backup() {
+        let mut vault = Vault::default();
+        let incoming = Vault {
+            workspaces: vec![sample_workspace("empty-ws", "Empty", 0)],
+            accounts: vec![],
+        };
+        let result = import_vault_data(&mut vault, incoming);
+        assert_eq!(result.imported, 0);
+        assert_eq!(vault.workspaces.len(), 2);
     }
 }
