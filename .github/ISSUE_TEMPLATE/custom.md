@@ -17,5 +17,5 @@ assignees: ""
 
 ## Environment (if relevant)
 
-- LightAuth version:
+- App version:
 - OS:

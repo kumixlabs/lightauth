@@ -20,7 +20,7 @@
 - [ ] Frontend build succeeds (`bun run build`)
 - [ ] Rust format, check, and clippy pass (`cargo fmt --check`, `cargo check --locked`, and `cargo clippy --locked --all-targets -- -D warnings` in `src-tauri/`)
 - [ ] Commit messages follow conventional commits
-- [ ] Documentation updated (README / PRD / AGENTS.md, if needed)
+- [ ] Documentation updated (README / AGENTS.md, if needed)
 - [ ] Version bumped in `package.json` + `src-tauri/tauri.conf.json` + `src-tauri/Cargo.toml` (if user-facing — keep all three in sync)
 
 ## Related issues
