@@ -28,7 +28,7 @@ A lightweight, offline-first desktop 2FA authenticator built with Tauri 2, Rust,
 - **Frontend**: React 19, TypeScript, Vite, `use-intl`
 - **UI Components**: `@kumix/ui`, Base UI, Lucide Icons
 - **Animations**: Framer Motion
-- **Package Manager**: [Bun](https://bun.sh/)
+- **Package Manager**: [Bun](https://bun.sh/) 1.5.0
 
 ## Keyboard Shortcuts
 
@@ -59,7 +59,7 @@ Grab the latest release for your platform from [GitHub Releases](https://github.
 
 ### Prerequisites
 
-- [Bun](https://bun.sh/)
+- [Bun](https://bun.sh/) 1.5.0 or higher
 - [Rust](https://www.rust-lang.org/tools/install) (latest stable)
 - Platform dependencies for Tauri: see [Tauri Prerequisites](https://v2.tauri.app/start/prerequisites/)
 

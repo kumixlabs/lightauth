@@ -140,7 +140,7 @@ unless required for cross-platform parity.
 
 ### Package Manager
 
-- Bun
+- Bun 1.5.0
 
 ### TOTP Generation
 

@@ -10,7 +10,7 @@ This project and everyone participating in it is governed by our [Code of Conduc
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) 1.4.0 or higher
+- [Bun](https://bun.sh/) 1.5.0 or higher
 - [Rust](https://rustup.rs) (stable toolchain)
 - Platform dependencies for Tauri: see [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
   - **Windows**: Microsoft Visual Studio C++ Build Tools + WebView2

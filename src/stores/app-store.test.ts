@@ -44,6 +44,7 @@ mock.module("@tauri-apps/plugin-updater", () => ({
 }));
 
 mock.module("@/lib/tauri", () => ({
+  isDevBuild: false,
   isTauri: () => isTauriVal,
   supportsInAppUpdates: async () => supportsInAppUpdatesVal,
   resetWindowState: async () => {},

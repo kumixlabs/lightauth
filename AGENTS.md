@@ -1,5 +1,7 @@
 # Build & Test Commands
 
+Use Bun 1.5.0, pinned in `package.json` under `packageManager`.
+
 - `bun install` — install dependencies
 - `bun run types:check` — TypeScript typecheck (`tsc -b`)
 - `bun run lint` — Biome lint check
