@@ -7,7 +7,6 @@ use crate::import::uri::parse_otpauth_uri;
 use crate::state::AppState;
 use crate::totp::generator::{build_otpauth_uri, generate_code, sanitize_secret};
 use crate::totp::qr::QrCode;
-use crate::vault::storage;
 use crate::vault::types::{
     Account, AccountInput, AccountPatch, AccountShare, AccountWithCode, ImportResult, Vault,
 };
@@ -39,10 +38,27 @@ fn account_with_code(account: &Account) -> AccountWithCode {
     .unwrap_or_else(|_| ("------".into(), 0));
 
     AccountWithCode {
-        account: account.clone(),
+        id: account.id.clone(),
+        workspace_id: account.workspace_id.clone(),
+        issuer: account.issuer.clone(),
+        account: account.account.clone(),
+        algorithm: account.algorithm.clone(),
+        digits: account.digits,
+        period: account.period,
         code,
         seconds_remaining,
     }
+}
+
+#[tauri::command]
+pub fn account_secret(id: String, state: State<AppState>) -> Result<String, String> {
+    state
+        .vault()?
+        .accounts
+        .iter()
+        .find(|a| a.id == id)
+        .map(|a| a.secret.clone())
+        .ok_or_else(|| "Account not found".into())
 }
 
 #[tauri::command]
@@ -50,7 +66,7 @@ pub fn account_list(
     workspace_id: String,
     state: State<AppState>,
 ) -> Result<Vec<AccountWithCode>, String> {
-    let vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let vault = state.vault()?;
     let mut accounts: Vec<_> = vault
         .accounts
         .iter()
@@ -166,8 +182,9 @@ pub fn account_create(
     workspace_id: String,
     mut input: AccountInput,
     state: State<AppState>,
-) -> Result<Account, String> {
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+) -> Result<(), String> {
+    let current = state.vault()?;
+    let mut vault = current.clone();
     if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
         return Err("Target workspace not found".into());
     }
@@ -181,9 +198,8 @@ pub fn account_create(
         account.digits,
         account.period,
     )?;
-    vault.accounts.push(account.clone());
-    storage::save_vault(&vault)?;
-    Ok(account)
+    vault.accounts.push(account);
+    state.commit(current, vault)
 }
 
 #[tauri::command]
@@ -191,8 +207,9 @@ pub fn account_update(
     id: String,
     patch: AccountPatch,
     state: State<AppState>,
-) -> Result<Account, String> {
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+) -> Result<(), String> {
+    let current = state.vault()?;
+    let mut vault = current.clone();
 
     // Validate the patched values BEFORE mutating: on Err the in-memory
     // vault must stay untouched
@@ -234,29 +251,27 @@ pub fn account_update(
     account.digits = digits;
     account.period = period;
     account.updated_at = chrono::Utc::now().to_rfc3339();
-    let result = account.clone();
-    storage::save_vault(&vault)?;
-    Ok(result)
+    state.commit(current, vault)
 }
 
 #[tauri::command]
 pub fn account_delete(id: String, state: State<AppState>) -> Result<(), String> {
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let current = state.vault()?;
+    let mut vault = current.clone();
     vault.accounts.retain(|a| a.id != id);
-    storage::save_vault(&vault)?;
-    Ok(())
+    state.commit(current, vault)
 }
 
 #[tauri::command]
-pub fn account_reorder(ids: Vec<String>, state: State<AppState>) -> Result<Vec<Account>, String> {
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+pub fn account_reorder(ids: Vec<String>, state: State<AppState>) -> Result<(), String> {
+    let current = state.vault()?;
+    let mut vault = current.clone();
     for (i, id) in ids.iter().enumerate() {
         if let Some(a) = vault.accounts.iter_mut().find(|a| &a.id == id) {
             a.sort_order = i as i32;
         }
     }
-    storage::save_vault(&vault)?;
-    Ok(vault.accounts.clone())
+    state.commit(current, vault)
 }
 
 #[tauri::command]
@@ -299,20 +314,21 @@ fn import_into_workspace(
     workspace_id: &str,
     inputs: Vec<AccountInput>,
 ) -> Result<ImportResult, String> {
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let current = state.vault()?;
+    let mut vault = current.clone();
     if !vault.workspaces.iter().any(|w| w.id == workspace_id) {
         return Err("Target workspace not found".into());
     }
     let result = import_accounts(&mut vault, workspace_id, inputs);
     if result.imported > 0 {
-        storage::save_vault(&vault)?;
+        state.commit(current, vault)?;
     }
     Ok(result)
 }
 
 #[tauri::command]
 pub fn account_export_share(id: String, state: State<AppState>) -> Result<AccountShare, String> {
-    let vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let vault = state.vault()?;
     let account = vault
         .accounts
         .iter()
@@ -335,8 +351,9 @@ pub fn account_move(
     id: String,
     workspace_id: String,
     state: State<AppState>,
-) -> Result<Account, String> {
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+) -> Result<(), String> {
+    let current = state.vault()?;
+    let mut vault = current.clone();
     let previous = vault
         .accounts
         .iter()
@@ -344,9 +361,9 @@ pub fn account_move(
         .map(|a| a.workspace_id.clone());
     let moved = move_account_in_vault(&mut vault, &id, workspace_id)?;
     if previous.as_deref() != Some(moved.workspace_id.as_str()) {
-        storage::save_vault(&vault)?;
+        state.commit(current, vault)?;
     }
-    Ok(moved)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -363,6 +380,17 @@ mod tests {
             digits: 6,
             period: 30,
         }
+    }
+
+    #[test]
+    fn listing_omits_secret_without_changing_backup() {
+        let secret = "JBSWY3DPEHPK3PXP";
+        let account = super::input_to_account(make_input("Example", "alice", secret), "ws");
+        let row = serde_json::to_value(super::account_with_code(&account)).unwrap();
+        assert!(row.get("secret").is_none());
+        assert_eq!(row["account"], "alice");
+        assert_eq!(row["code"].as_str().unwrap().len(), 6);
+        assert_eq!(serde_json::to_value(account).unwrap()["secret"], secret);
     }
 
     #[test]

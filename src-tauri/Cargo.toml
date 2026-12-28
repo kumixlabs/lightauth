@@ -1,6 +1,6 @@
 [package]
 name = "lightauth"
-version = "0.2.5"
+version = "0.2.6"
 description = "LightAuth - A lightweight desktop authenticator for secure two-factor authentication."
 authors = ["Kumix Labs"]
 license = "MIT"
@@ -38,6 +38,11 @@ dirs = "6"
 url = "2"
 urlencoding = "2"
 quircs = "0.10.3"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+tokio = { version = "1", features = ["sync", "time"] }
 
 [profile.dev]
 incremental = true

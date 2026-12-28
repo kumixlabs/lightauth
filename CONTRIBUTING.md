@@ -51,8 +51,8 @@ cargo test --locked                                # in src-tauri/
 
 Read [AGENTS.md](./AGENTS.md) for the full architecture notes. The non-negotiables:
 
-1. **Fully offline.** Zero network calls except optional updater check.
-2. **No encryption, no master password.** Vault is plain JSON — simplicity over complexity.
+1. **Offline operation.** Only the built-in updater may use the network to check for and download signed updates.
+2. **Vault safety.** Vaults and backups are plain JSON. Keep secrets out of list responses and logs, never export over the active vault, and save changes before updating memory.
 3. **No new runtime dependency** unless stdlib/platform truly cannot do it.
 4. **Scope**: TOTP authenticator only. No password manager, no cloud sync, no browser extension.
 
@@ -70,9 +70,9 @@ docs: update README keyboard shortcuts
 
 Releases are automated via GitHub Actions (`.github/workflows/release.yml`):
 
-1. Bump version in **all three files** (kept in sync — enforced by `src/lib/version-sync.test.ts`): `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`. Update `CHANGELOG.md`.
+1. Bump version in **all three files** (kept in sync — enforced by `src/lib/version-sync.test.ts`): `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`. Run `cargo check` in `src-tauri/` to refresh the package version in `Cargo.lock`. Update `CHANGELOG.md` and the status and history in `LightAuth-PRD.md`. Run `bun test src/lib/version-sync.test.ts` from the project root.
 2. Commit, tag `vX.Y.Z`, push. CI builds Windows (NSIS + portable), macOS (DMG + app updater bundle), and Linux (AppImage + deb), signs updater artifacts, and publishes the GitHub Release.
-3. Users on older versions receive updates via the built-in updater (automatic background download with manual restart confirmation).
+3. Supported builds download updates in the background and wait for the user to select **Restart to update**. Windows portable builds and non-AppImage Linux builds require a manual update.
 
 ## Security
 

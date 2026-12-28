@@ -3,14 +3,13 @@ use tauri::State;
 use super::account_commands::{has_duplicate_account, next_account_sort_order};
 use crate::state::AppState;
 use crate::totp::generator::{generate_code, sanitize_secret};
-use crate::vault::storage;
 use crate::vault::types::{ImportResult, Vault};
 
 #[tauri::command]
 pub fn vault_export(path: String, state: State<AppState>) -> Result<(), String> {
-    let vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let vault = state.vault()?;
     let data = serde_json::to_string_pretty(&*vault).map_err(|e| e.to_string())?;
-    storage::write_atomic(std::path::Path::new(&path), &data)
+    state.write_export(std::path::Path::new(&path), &data)
 }
 
 pub fn import_vault_data(vault: &mut Vault, incoming: Vault) -> ImportResult {
@@ -106,10 +105,11 @@ pub fn vault_import(path: String, state: State<AppState>) -> Result<ImportResult
     let incoming: Vault =
         serde_json::from_str(&data).map_err(|e| format!("Invalid vault file: {e}"))?;
 
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let current = state.vault()?;
+    let mut vault = current.clone();
     let result = import_vault_data(&mut vault, incoming);
     // A workspace-only backup imports zero accounts but still changes the vault.
-    storage::save_vault(&vault)?;
+    state.commit(current, vault)?;
 
     Ok(result)
 }

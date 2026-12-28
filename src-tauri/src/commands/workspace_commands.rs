@@ -2,7 +2,6 @@ use tauri::State;
 
 use super::account_commands::import_accounts;
 use crate::state::AppState;
-use crate::vault::storage;
 use crate::vault::types::{AccountInput, ImportResult, Vault, Workspace};
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -44,7 +43,7 @@ enum WorkspaceImportPayload {
 
 #[tauri::command]
 pub fn workspace_list(state: State<AppState>) -> Result<Vec<Workspace>, String> {
-    let vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let vault = state.vault()?;
     let mut ws = vault.workspaces.clone();
     ws.sort_by_key(|w| w.sort_order);
     for w in &mut ws {
@@ -63,7 +62,8 @@ pub fn workspace_create(name: String, state: State<AppState>) -> Result<Workspac
     if trimmed.is_empty() {
         return Err("Workspace name cannot be empty".into());
     }
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let current = state.vault()?;
+    let mut vault = current.clone();
     let now = chrono::Utc::now().to_rfc3339();
     let max_order = vault
         .workspaces
@@ -80,7 +80,7 @@ pub fn workspace_create(name: String, state: State<AppState>) -> Result<Workspac
         account_count: 0,
     };
     vault.workspaces.push(ws.clone());
-    storage::save_vault(&vault)?;
+    state.commit(current, vault)?;
     Ok(ws)
 }
 
@@ -94,7 +94,8 @@ pub fn workspace_update(
     if trimmed.is_empty() {
         return Err("Workspace name cannot be empty".into());
     }
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let current = state.vault()?;
+    let mut vault = current.clone();
     let ws = vault
         .workspaces
         .iter_mut()
@@ -103,7 +104,7 @@ pub fn workspace_update(
     ws.name = trimmed;
     ws.updated_at = chrono::Utc::now().to_rfc3339();
     let result = ws.clone();
-    storage::save_vault(&vault)?;
+    state.commit(current, vault)?;
     Ok(result)
 }
 
@@ -118,10 +119,10 @@ pub fn delete_workspace_in_vault(vault: &mut Vault, id: &str) -> Result<(), Stri
 
 #[tauri::command]
 pub fn workspace_delete(id: String, state: State<AppState>) -> Result<(), String> {
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let current = state.vault()?;
+    let mut vault = current.clone();
     delete_workspace_in_vault(&mut vault, &id)?;
-    storage::save_vault(&vault)?;
-    Ok(())
+    state.commit(current, vault)
 }
 
 pub fn build_workspace_export(
@@ -166,10 +167,10 @@ pub fn workspace_export(
     path: String,
     state: State<AppState>,
 ) -> Result<(), String> {
-    let vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let vault = state.vault()?;
     let export = build_workspace_export(&vault, &workspace_id)?;
     let data = serde_json::to_string_pretty(&export).map_err(|e| e.to_string())?;
-    storage::write_atomic(std::path::Path::new(&path), &data)
+    state.write_export(std::path::Path::new(&path), &data)
 }
 
 pub fn import_workspace_accounts(
@@ -212,10 +213,11 @@ pub fn workspace_import(
         WorkspaceImportPayload::List(list) => list,
     };
 
-    let mut vault = state.vault.lock().map_err(|e| e.to_string())?;
+    let current = state.vault()?;
+    let mut vault = current.clone();
     let result = import_workspace_accounts(&mut vault, &workspace_id, incoming_accounts)?;
     if result.imported > 0 {
-        storage::save_vault(&vault)?;
+        state.commit(current, vault)?;
     }
     Ok(result)
 }

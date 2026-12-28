@@ -59,7 +59,7 @@ const MENU_ITEM_CLASS = "gap-2.5 rounded-lg px-2.5 py-2 [&_svg]:text-muted-foreg
  * switcher, utility menu (`App settings`, `Check updates`, `About app`), plus
  * native-style window controls synced with Windows 11 Snap Layouts on the right.
  */
-export function TitleBar() {
+export function TitleBar({ vaultReady }: { vaultReady: boolean }) {
   const t = useTranslations();
   const desktop = isTauri();
   const { theme, setTheme } = useTheme();
@@ -284,45 +284,51 @@ export function TitleBar() {
           <h1 aria-label={t("App.name")} className="shrink-0 text-sm font-semibold">
             Light<span className="text-primary">Auth</span>
           </h1>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("Header.switchWorkspace")}
-                  className="text-muted-foreground hover:text-foreground h-6 max-w-28 min-w-0 shrink gap-1 px-1.5 text-xs font-normal"
-                />
-              }
-            >
-              <span className="truncate">{activeWorkspace?.name ?? "—"}</span>
-              <ChevronDown className="size-3 shrink-0" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" sideOffset={6} className="min-w-44 rounded-xl p-1.5">
-              {workspaces.map((ws) => (
-                <DropdownMenuItem
-                  key={ws.id}
-                  onClick={() => void setActiveWorkspace(ws.id)}
-                  className={`flex items-center justify-between rounded-lg px-2.5 py-2 ${
-                    ws.id === activeWorkspaceId ? "bg-accent" : ""
-                  }`}
-                >
-                  <span className="truncate">{ws.name}</span>
-                  {ws.account_count !== undefined && (
-                    <span className="text-muted-foreground ml-2 font-mono text-xs">
-                      {ws.account_count}
-                    </span>
-                  )}
+          {vaultReady && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("Header.switchWorkspace")}
+                    className="text-muted-foreground hover:text-foreground h-6 max-w-28 min-w-0 shrink gap-1 px-1.5 text-xs font-normal"
+                  />
+                }
+              >
+                <span className="truncate">{activeWorkspace?.name ?? "—"}</span>
+                <ChevronDown className="size-3 shrink-0" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                sideOffset={6}
+                className="min-w-44 rounded-xl p-1.5"
+              >
+                {workspaces.map((ws) => (
+                  <DropdownMenuItem
+                    key={ws.id}
+                    onClick={() => void setActiveWorkspace(ws.id)}
+                    className={`flex items-center justify-between rounded-lg px-2.5 py-2 ${
+                      ws.id === activeWorkspaceId ? "bg-accent" : ""
+                    }`}
+                  >
+                    <span className="truncate">{ws.name}</span>
+                    {ws.account_count !== undefined && (
+                      <span className="text-muted-foreground ml-2 font-mono text-xs">
+                        {ws.account_count}
+                      </span>
+                    )}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator className="my-1.5" />
+                <DropdownMenuItem className={MENU_ITEM_CLASS} onClick={() => setDialogOpen(true)}>
+                  <Plus className="size-3.5" />
+                  <span>{t("Header.newWorkspace")}</span>
                 </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator className="my-1.5" />
-              <DropdownMenuItem className={MENU_ITEM_CLASS} onClick={() => setDialogOpen(true)}>
-                <Plus className="size-3.5" />
-                <span>{t("Header.newWorkspace")}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         {/* Center: draggable titlebar spacer */}
@@ -335,7 +341,7 @@ export function TitleBar() {
         <div
           className={`flex h-full shrink-0 items-center gap-1 ${customWindowControls ? "pr-0" : "pr-2.5"}`}
         >
-          <div className="flex items-center gap-1">
+          <div className={vaultReady ? "flex items-center gap-1" : "hidden"}>
             {updatePendingRestart && updateAvailable ? (
               <Tooltip>
                 <TooltipTrigger asChild>

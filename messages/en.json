@@ -1,6 +1,7 @@
 {
   "App": {
     "name": "LightAuth",
+    "vaultUnavailable": "LightAuth couldn’t open your vault. Check access to vault.json and free disk space, then restart LightAuth. If the file is damaged, keep a copy before restoring a backup.",
     "mode": {
       "light": "Light",
       "dark": "Dark",
@@ -61,6 +62,7 @@
     "account": "Account",
     "accountPlaceholder": "user@example.com",
     "secret": "Secret (Base32) *",
+    "secretLoadFailed": "Could not show the secret. Try again.",
     "secretReadonly": "Secret (Base32) (read-only)",
     "secretPlaceholder": "JBSWY3DPEHPK3PXP",
     "showSecret": "Show secret",
@@ -92,6 +94,7 @@
   },
   "AccountList": {
     "codeCopied": "Code copied!",
+    "codeUnavailable": "No valid code to copy. Check the account settings.",
     "orderSaved": "Order saved",
     "noAccounts": "No accounts yet",
     "noAccountsHint": "Add your first 2FA account using the + button below.",
@@ -161,6 +164,7 @@
     "fullVaultHint": "All workspaces and accounts",
     "workspaceExportHint": "Accounts of \"{name}\" only",
     "vaultExported": "Full vault exported",
+    "activeVaultTarget": "Choose a different file. LightAuth uses this one for your active vault.",
     "vaultExportFailed": "Vault export failed: {error}",
     "vaultImportFailed": "Vault import failed: {error}",
     "workspaceExported": "Workspace \"{name}\" exported",
@@ -172,6 +176,14 @@
     "autoClearClipboardHint": "Clear copied code after delay",
     "off": "Off",
     "updates": "Application & Updates",
+    "cache": "App cache",
+    "cacheSize": "Cached images and files: about {size}",
+    "clearCache": "Clear cache",
+    "clearingCache": "Clearing…",
+    "cacheTitle": "Clear app cache?",
+    "cacheDescription": "Only cached images and files will be removed. You’ll stay signed in and keep your settings and data.",
+    "cacheCleared": "App cache cleared.",
+    "cacheFailed": "Couldn’t clear the cache. Try again.",
     "appVersion": "LightAuth v{version}",
     "checkingUpdates": "Checking for new releases...",
     "downloadingUpdate": "Downloading update — {received}",

@@ -12,8 +12,8 @@ export async function copyText(text: string): Promise<void> {
     await navigator.clipboard.writeText(text);
   }
   const autoClearSec = useStore.getState().settings.clipboardAutoClear;
-  if (autoClearSec <= 0) return;
   clearTimeout(clearTimer);
+  if (autoClearSec <= 0) return;
   clearTimer = setTimeout(async () => {
     try {
       if ((await readText()) === text) await writeText("");

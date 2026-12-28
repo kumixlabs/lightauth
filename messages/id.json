@@ -1,6 +1,7 @@
 {
   "App": {
     "name": "LightAuth",
+    "vaultUnavailable": "LightAuth tidak dapat membuka vault. Periksa izin akses ke vault.json dan ruang kosong di disk, lalu buka ulang LightAuth. Jika file rusak, simpan salinannya sebelum memulihkan cadangan.",
     "mode": {
       "light": "Terang",
       "dark": "Gelap",
@@ -61,6 +62,7 @@
     "account": "Akun",
     "accountPlaceholder": "user@example.com",
     "secret": "Rahasia (Base32) *",
+    "secretLoadFailed": "Rahasia tidak dapat ditampilkan. Coba lagi.",
     "secretReadonly": "Rahasia (Base32) (hanya-baca)",
     "secretPlaceholder": "JBSWY3DPEHPK3PXP",
     "showSecret": "Tampilkan rahasia",
@@ -92,6 +94,7 @@
   },
   "AccountList": {
     "codeCopied": "Kode disalin!",
+    "codeUnavailable": "Tidak ada kode valid untuk disalin. Periksa pengaturan akun.",
     "orderSaved": "Urutan disimpan",
     "noAccounts": "Belum ada akun",
     "noAccountsHint": "Tambahkan akun 2FA pertama Anda lewat tombol + di bawah.",
@@ -161,6 +164,7 @@
     "fullVaultHint": "Semua ruang kerja dan akun",
     "workspaceExportHint": "Hanya akun di \"{name}\"",
     "vaultExported": "Vault lengkap diekspor",
+    "activeVaultTarget": "Pilih file lain. LightAuth menggunakan file ini untuk vault aktif.",
     "vaultExportFailed": "Ekspor vault gagal: {error}",
     "vaultImportFailed": "Impor vault gagal: {error}",
     "workspaceExported": "Ruang kerja \"{name}\" diekspor",
@@ -172,6 +176,14 @@
     "autoClearClipboardHint": "Hapus kode yang disalin setelah jeda",
     "off": "Nonaktif",
     "updates": "Aplikasi & Pembaruan",
+    "cache": "Cache aplikasi",
+    "cacheSize": "Gambar dan berkas sementara: sekitar {size}",
+    "clearCache": "Hapus cache",
+    "clearingCache": "Menghapus…",
+    "cacheTitle": "Hapus cache aplikasi?",
+    "cacheDescription": "Hanya gambar dan berkas dalam cache yang akan dihapus. Anda tetap masuk. Pengaturan dan data Anda tidak berubah.",
+    "cacheCleared": "Cache aplikasi berhasil dihapus.",
+    "cacheFailed": "Cache gagal dihapus. Coba lagi.",
     "appVersion": "LightAuth v{version}",
     "checkingUpdates": "Memeriksa rilis terbaru...",
     "downloadingUpdate": "Mengunduh pembaruan — {received}",

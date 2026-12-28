@@ -31,10 +31,15 @@ pub struct Account {
     pub updated_at: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Serialize)]
 pub struct AccountWithCode {
-    #[serde(flatten)]
-    pub account: Account,
+    pub id: String,
+    pub workspace_id: String,
+    pub issuer: String,
+    pub account: String,
+    pub algorithm: String,
+    pub digits: u8,
+    pub period: u32,
     pub code: String,
     pub seconds_remaining: u32,
 }

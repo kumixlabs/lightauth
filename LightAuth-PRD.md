@@ -2,7 +2,7 @@
 
 **Product:** LightAuth\
 **Tagline:** A lightweight desktop authenticator for secure two-factor authentication.\
-**Status:** Released (`v0.2.3`)\
+**Status:** Released (`v0.2.6`)\
 **Platforms:** Windows, macOS, Linux\
 **Primary Audience:** Developers, power users, and anyone who needs
 TOTP authenticator codes on their desktop without reaching for a phone.
@@ -73,7 +73,7 @@ LightAuth reduces this to:
 6. Search and filter accounts.
 7. Local file storage — secrets stored in a local data file, no master password required.
 8. Export vault as backup file; import from backup file.
-9. Work fully offline, local-first. Zero network calls.
+9. Keep authentication and vault operations offline. Only the updater may use the network.
 10. Stay small, fast, simple.
 
 ## 3.2 Secondary Goals
@@ -144,13 +144,13 @@ unless required for cross-platform parity.
 
 ### TOTP Generation
 
-- Rust-side TOTP implementation (RFC 6238) using `totp-rs` or equivalent crate.
+- Rust-side TOTP implementation (RFC 6238) using `totp-rs`.
 
 ### QR Code
 
 - `image` + `rqrr` + `quircs` (Rust) for QR code decoding from image files/clipboard, plus zero-dependency Rust ISO 18004 QR encoder (`src-tauri/src/totp/qr.rs`) for sharing accounts.
 
-Use latest stable versions at implementation time.
+Use the Bun version pinned in `package.json` and the dependency versions in `bun.lock` and `src-tauri/Cargo.lock`.
 
 ---
 
@@ -163,11 +163,11 @@ Relies on OS-level user account protection for security.
 
 ## 7.2 Offline Only
 
-No user telemetry or analytics. Strictly offline — the only network request is the built-in signed GitHub Releases update check (`@tauri-apps/plugin-updater`) on packaged non-portable builds. Secrets never leave the machine.
+No user telemetry or analytics. Strictly offline — only the built-in updater checks GitHub Releases and downloads signed updates on supported builds. Secrets never leave the machine.
 
 ## 7.3 Workspace-Centric
 
-Accounts are organized into workspaces. Users switch or create workspaces from `TitleBar` (or `Ctrl+1`..`9`) and rename/delete/export/import them in `SettingsModal`. Each workspace is a logical grouping — the vault is a single JSON file containing all workspaces.
+Accounts are organized into workspaces. Users switch or create workspaces from `TitleBar` (or `Ctrl+1`..`9`) and manage them in `SettingsDialog`. Each workspace is a logical grouping — the vault is a single JSON file containing all workspaces.
 
 ## 7.4 Fast First
 
@@ -212,9 +212,11 @@ Vault (single JSON file on disk)
 ## 8.2 Storage
 
 - Single vault file in the OS data directory: `%APPDATA%/lightauth/vault.json` (Windows), `$XDG_DATA_HOME/lightauth/vault.json` / `~/.local/share/lightauth/vault.json` (Linux), `~/Library/Application Support/lightauth/vault.json` (macOS).
-- Vault file format: JSON written atomically (`vault.json.tmp` → `vault.json`, `0600` on Unix).
+- Vault file format: JSON written atomically (unique sibling `.tmp` file → `vault.json`, `0600` on Unix).
 - Window state persisted separately in OS config directory: `%APPDATA%/lightauth/window-state.json` (Windows), `~/.config/lightauth/window-state.json` (Linux), `~/Library/Application Support/lightauth/window-state.json` (macOS).
-- No encryption — instant access on app launch.
+- Only a missing vault triggers first-run setup. If the vault cannot be read or parsed, LightAuth leaves it in place and blocks vault operations. Fix access or restore a valid backup, then restart.
+- The app saves a copy of the proposed changes before updating the in-memory vault. Failed saves leave the previous state intact.
+- The vault and JSON backups are unencrypted.
 - Backup files: JSON files exported to user-chosen location (`lightauth-vault-YYYY-MM-DD.json` or per-workspace `lightauth-<slug>-YYYY-MM-DD.json`).
 
 ---
@@ -247,9 +249,9 @@ Vault (single JSON file on disk)
 
 ## 9.5 Copy Code
 
-1. Click on an account card → copied to clipboard.
-2. Toast notification: "Code copied!" (auto-cleared after configured delay).
-3. Keyboard shortcut: focus card (`Tab`), press `Enter` or `Space` to copy.
+1. Click an account card, swipe right, or focus it with `Tab` and press `Enter` or `Space`.
+2. LightAuth copies a valid code and confirms the copy. If the code is unavailable, it displays an error and leaves the clipboard unchanged.
+3. Each successful copy of a code or sharing URI cancels the previous timer. If auto-clear is enabled, LightAuth clears the clipboard after the configured delay only if its text still matches.
 
 ## 9.6 Switch Workspace
 
@@ -259,19 +261,19 @@ Vault (single JSON file on disk)
 ## 9.7 Manage Workspaces
 
 1. Create from `TitleBar` workspace dropdown → New Workspace.
-2. Rename, export/import, or delete in `SettingsModal` → Workspaces.
+2. Rename or delete in `SettingsDialog` → Workspaces. Use Backup for imports and exports.
 3. Deleting a workspace requires confirmation and blocks deleting the last remaining workspace.
 
 ## 9.8 Export Vault / Workspace
 
-1. Open `SettingsModal` → Backup → Export Full Vault or Export Workspace.
-2. File save dialog → choose JSON location.
+1. Open `SettingsDialog` → Backup and choose the full vault or the active workspace.
+2. Save the JSON backup to a separate file. Both export commands reject the active `vault.json` as a destination.
 
 ## 9.9 Import Vault / Workspace
 
-1. Open `SettingsModal` → Backup → Import Full Vault or Import Workspace.
+1. Open `SettingsDialog` → Backup and choose a vault or workspace import.
 2. File picker → select JSON backup file.
-3. Merge strategy: import valid accounts, skip duplicates (matched by issuer, account, and Base32 secret, case-insensitive).
+3. Import valid accounts and skip duplicates within the target workspace. Compare trimmed issuer and account names without regard to case and normalize Base32 whitespace, case, and padding. Full vault imports also preserve empty workspaces.
 
 ---
 
@@ -306,7 +308,7 @@ Vault (single JSON file on disk)
 - **TitleBar**: Branding, workspace switcher (`New Workspace`), optional `Restart to update` pill, theme switcher, utility menu (`Settings`, `Check updates`, `About`), and custom Windows window controls (native decorations on macOS/Linux).
 - **Search bar**: Below title bar, instant filter by issuer/account name (`Esc` clears).
 - **Account list**: Uses `SwipeableList` from `@kumix/ui/motion/swipeable-list`, with an accessible `⋮` menu (`Copy`, `Show QR / URI`, `Edit`, `Reorder`, `Delete`) and long-press (500ms) drag-and-drop reorder mode.
-- **Settings modal**: Language, theme, clipboard auto-clear, workspace rename/delete, vault & workspace JSON backup/restore, updater controls, and confirmed settings/window reset.
+- **SettingsDialog**: Language, theme, clipboard auto-clear, workspace management, JSON backup and restore, updates, Windows disk cache, and settings/window reset.
 
 ---
 
@@ -338,6 +340,8 @@ Uses `SwipeableList` from `@kumix/ui/motion/swipeable-list`. Each item passes cu
 
 ## 12.2 Secret Handling
 
+- The account list polls once per second for codes, countdowns, and metadata. List and mutation responses exclude Base32 secrets.
+- The edit form requests `account_secret` only on explicit reveal. Sharing a QR code or URI also exposes the secret. Treat both as sensitive.
 - No secrets written to logs.
 - Secrets are never transmitted over the network.
 
@@ -350,6 +354,8 @@ Uses `SwipeableList` from `@kumix/ui/motion/swipeable-list`. Each item passes cu
 | Language             | OS      | English / Indonesia   |
 | Theme                | System  | Light / Dark / System |
 | Clipboard auto-clear | 30s     | Off / 15 / 30 / 60s   |
+
+On Windows, **Application & Updates** shows **Clear cache** only when the WebView2 disk cache size can be estimated. After confirmation, LightAuth checks the active profile and clears cached files only. Cookies, sign-in data, preferences, and accounts are preserved.
 
 Settings stored separately from the vault (webview `localStorage`, key `lightauth-store`) — no secrets in it. Window geometry is persisted in `%APPDATA%/lightauth/window-state.json` (or OS config dir).
 
@@ -408,19 +414,22 @@ workspace_export(workspace_id: String, path: String) → Result<()>
 workspace_import(workspace_id: String, path: String) → Result<ImportResult>
 
 // Accounts
-account_list(workspace_id: String) → Result<Vec<AccountWithCode>>
-account_create(workspace_id: String, input: AccountInput) → Result<Account>
-account_update(id: String, patch: AccountPatch) → Result<Account>
+account_list(workspace_id: String) → Result<Vec<AccountWithCode>> // excludes Base32 secrets
+account_secret(id: String) → Result<String> // explicit reveal in edit form
+account_create(workspace_id: String, input: AccountInput) → Result<()>
+account_update(id: String, patch: AccountPatch) → Result<()>
 account_delete(id: String) → Result<()>
-account_reorder(ids: Vec<String>) → Result<Vec<Account>>
+account_reorder(ids: Vec<String>) → Result<()>
 account_import_uri(workspace_id: String, uri: String) → Result<ImportResult>
 account_import_qr(workspace_id: String, path: String) → Result<ImportResult>
 account_import_qr_bytes(workspace_id: String, bytes: Vec<u8>) → Result<ImportResult>
 account_export_share(id: String) → Result<AccountShare>
-account_move(id: String, workspace_id: String) → Result<Account>
+account_move(id: String, workspace_id: String) → Result<()>
 
 // Platform & Window
 supports_in_app_updates() → bool
+cache_size() → Option<u64> // estimated bytes, Windows only
+clear_cache() → Result<()> // active WebView2 disk cache only
 set_maximize_button_rect(rect: Rect) → ()
 reset_window_state() → Result<()>
 ```
@@ -445,7 +454,7 @@ src/
 │   │   ├── error-boundary.tsx         # Localized UI error boundary
 │   │   └── i18n.tsx                   # use-intl provider
 │   ├── settings/
-│   │   ├── settings-modal.tsx         # Settings, workspaces, backup, updates
+│   │   ├── settings-dialog.tsx        # Settings, workspaces, backups, updates, cache
 │   │   └── about-dialog.tsx           # App version & changelog date dialog
 │   └── shared/
 │       ├── countdown-ring.tsx         # Circular countdown indicator
@@ -456,7 +465,9 @@ src/
 │   └── use-totp.ts                    # TOTP code polling
 ├── lib/
 │   ├── commands.ts                    # Account/workspace/vault IPC wrappers
-│   ├── tauri.ts                       # Tauri runtime, window, dialog & updater helpers
+│   ├── clipboard.ts                   # Copy and shared auto-clear timer
+│   ├── modal.ts                       # Blocking dialog detection
+│   ├── tauri.ts                       # Runtime, window, dialog, updater & cache helpers
 │   └── format.ts                      # Code spacing, secret sanitization, formatBytes
 ├── stores/
 │   └── app-store.ts                   # Zustand persisted settings + updater state
@@ -474,6 +485,7 @@ src/
 src-tauri/src/
 ├── main.rs                     # Tauri entry point
 ├── lib.rs                      # Plugin registration, single-instance, commands
+├── cache.rs                    # Windows WebView2 cache estimate and clearing
 ├── snap_layout.rs              # Windows 11 Snap Layouts hit-test overlay
 ├── window_state.rs             # Atomic window geometry save/restore/reset
 ├── vault/
@@ -494,7 +506,7 @@ src-tauri/src/
 │   ├── vault_commands.rs       # Full vault import/export commands
 │   ├── workspace_commands.rs   # Workspace CRUD & export/import commands
 │   └── account_commands.rs     # Account CRUD, import/share & move commands
-└── state.rs                    # AppState (Mutex<Vault>)
+└── state.rs                    # Vault access, save-before-commit and export checks
 ```
 
 ---
@@ -503,6 +515,9 @@ src-tauri/src/
 
 - **`v0.1.x` – `v0.2.0`**: Vault storage, TOTP generation (`SHA1`/`SHA256`/`SHA512`), multiple workspaces, URI/QR/migration imports, JSON backups, clipboard auto-clear, shortcuts, and themes.
 - **`v0.2.1` – `v0.2.3`**: Custom `TitleBar` + Windows 11 Snap Layouts, `ShareAccountDialog`, `AboutDialog`, clipboard paste / drag-and-drop QR import, signed background auto-updater, window focus/state hardening, and strict Base32/vault validation.
+- **`v0.2.4`**: Renamed the settings dialog to `SettingsDialog` and standardized dialog layouts.
+- **`v0.2.5`**: Added advanced TOTP editing, preserved empty workspaces on import, and improved atomic writes and update checks.
+- **`v0.2.6` (unreleased)**: Added Windows disk cache controls, protected the active vault from exports, blocked unsafe saves, removed secrets from polling, and fixed clipboard handling. See [CHANGELOG.md](./CHANGELOG.md) for details.
 
 ---
 

@@ -31,12 +31,45 @@ const QR_IMAGE_EXT = /\.(png|jpe?g|bmp|webp)$/i;
 
 export default function App() {
   useTheme();
+  const t = useTranslations("App");
+  const loadWorkspaces = useStore((s) => s.loadWorkspaces);
+  const [status, setStatus] = useState(isTauri() ? "loading" : "ready");
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let active = true;
+    void loadWorkspaces().then(
+      () => active && setStatus("ready"),
+      () => active && setStatus("failed"),
+    );
+    return () => {
+      active = false;
+    };
+  }, [loadWorkspaces]);
+
+  return (
+    <SoundProvider>
+      <TooltipProvider delay={300}>
+        <div className="bg-background text-foreground relative flex h-full w-full flex-col overflow-hidden select-none">
+          <TitleBar vaultReady={status === "ready"} />
+          {status === "ready" && <VaultApp />}
+          {status === "failed" && (
+            <p role="alert" className="m-auto max-w-md p-6 text-center text-sm">
+              {t("vaultUnavailable")}
+            </p>
+          )}
+        </div>
+      </TooltipProvider>
+    </SoundProvider>
+  );
+}
+
+function VaultApp() {
   useTotp();
   useKeyboardShortcuts();
   const t = useTranslations("App");
   const updaterT = useTranslations("Updater");
 
-  const loadWorkspaces = useStore((s) => s.loadWorkspaces);
   const addAccountOpen = useStore((s) => s.addAccountOpen);
   const setAddAccountOpen = useStore((s) => s.setAddAccountOpen);
   const importUriOpen = useStore((s) => s.importUriOpen);
@@ -120,11 +153,6 @@ export default function App() {
     window.addEventListener("contextmenu", onContextMenu);
     return () => window.removeEventListener("contextmenu", onContextMenu);
   }, []);
-
-  useEffect(() => {
-    if (!isTauri()) return;
-    loadWorkspaces();
-  }, [loadWorkspaces]);
 
   const runQrImportPaths = useCallback(
     async (paths: string[]) => {
@@ -239,86 +267,79 @@ export default function App() {
   };
 
   return (
-    <SoundProvider>
-      <TooltipProvider delay={300}>
-        <div className="bg-background text-foreground relative flex h-full w-full flex-col overflow-hidden select-none">
-          <TitleBar />
-          <SearchBar />
-          <AccountList />
+    <>
+      <SearchBar />
+      <AccountList />
 
-          {/* Bottom action bar */}
-          <div className="border-border border-t">
-            <div className="mx-auto w-full max-w-120 p-3">
-              <DropdownMenu>
-                <DropdownMenuTrigger>
-                  <button
-                    type="button"
-                    className="bg-primary text-primary-foreground hover:bg-primary/90 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium"
-                  >
-                    <Plus className="size-4" />
-                    {t("addAccount")}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" className="w-114 max-w-[calc(100vw-1.5rem)]">
-                  <DropdownMenuItem onSelect={() => setAddAccountOpen(true)}>
-                    <Plus className="mr-2 size-4" />
-                    {t("manualEntry")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setImportUriOpen(true)}>
-                    <Link className="mr-2 size-4" />
-                    {t("importUri")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={handleImportQr}>
-                    <ImagePlus className="mr-2 size-4" />
-                    {t("importQr")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          {/* Dialogs */}
-          <AccountForm open={addAccountOpen} onOpenChange={setAddAccountOpen} />
-          <AccountForm
-            open={!!editingAccount}
-            onOpenChange={(v) => !v && setEditingAccount(null)}
-            account={editingAccount}
-          />
-          <ShareAccountDialog
-            open={!!sharingAccount}
-            onOpenChange={(v) => !v && setSharingAccount(null)}
-            account={sharingAccount}
-          />
-          <ImportUriDialog open={importUriOpen} onOpenChange={setImportUriOpen} />
-
-          {dragActive && (
-            <div className="border-primary/60 bg-background/85 pointer-events-none fixed inset-x-3 top-12 bottom-3 z-50 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed backdrop-blur-xs">
-              <ImagePlus className="text-primary size-8" />
-              <p className="text-sm font-medium">{t("dropQrOverlay")}</p>
-            </div>
-          )}
-
-          {/* Import progress dialog */}
-          <Dialog open={importing} onOpenChange={() => {}}>
-            <DialogContent
-              className="border-border max-w-56 rounded-xl p-5 sm:max-w-56"
-              showCloseButton={false}
-            >
-              <div className="flex flex-col items-center gap-3 py-2">
-                <Loader2 className="text-primary size-8 animate-spin" />
-                <DialogTitle className="text-center text-sm font-medium">
-                  {t("importing")}
-                </DialogTitle>
-                <DialogDescription className="text-muted-foreground text-center text-xs">
-                  {t("importingHint")}
-                </DialogDescription>
-              </div>
-            </DialogContent>
-          </Dialog>
+      {/* Bottom action bar */}
+      <div className="border-border border-t">
+        <div className="mx-auto w-full max-w-120 p-3">
+          <DropdownMenu>
+            <DropdownMenuTrigger>
+              <button
+                type="button"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium"
+              >
+                <Plus className="size-4" />
+                {t("addAccount")}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" className="w-114 max-w-[calc(100vw-1.5rem)]">
+              <DropdownMenuItem onSelect={() => setAddAccountOpen(true)}>
+                <Plus className="mr-2 size-4" />
+                {t("manualEntry")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setImportUriOpen(true)}>
+                <Link className="mr-2 size-4" />
+                {t("importUri")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={handleImportQr}>
+                <ImagePlus className="mr-2 size-4" />
+                {t("importQr")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <SettingsDialog />
-        <ToastContainer position="bottom-right" />
-      </TooltipProvider>
-    </SoundProvider>
+      </div>
+
+      {/* Dialogs */}
+      <AccountForm open={addAccountOpen} onOpenChange={setAddAccountOpen} />
+      <AccountForm
+        open={!!editingAccount}
+        onOpenChange={(v) => !v && setEditingAccount(null)}
+        account={editingAccount}
+      />
+      <ShareAccountDialog
+        open={!!sharingAccount}
+        onOpenChange={(v) => !v && setSharingAccount(null)}
+        account={sharingAccount}
+      />
+      <ImportUriDialog open={importUriOpen} onOpenChange={setImportUriOpen} />
+
+      {dragActive && (
+        <div className="border-primary/60 bg-background/85 pointer-events-none fixed inset-x-3 top-12 bottom-3 z-50 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed backdrop-blur-xs">
+          <ImagePlus className="text-primary size-8" />
+          <p className="text-sm font-medium">{t("dropQrOverlay")}</p>
+        </div>
+      )}
+
+      {/* Import progress dialog */}
+      <Dialog open={importing} onOpenChange={() => {}}>
+        <DialogContent
+          className="border-border max-w-56 rounded-xl p-5 sm:max-w-56"
+          showCloseButton={false}
+        >
+          <div className="flex flex-col items-center gap-3 py-2">
+            <Loader2 className="text-primary size-8 animate-spin" />
+            <DialogTitle className="text-center text-sm font-medium">{t("importing")}</DialogTitle>
+            <DialogDescription className="text-muted-foreground text-center text-xs">
+              {t("importingHint")}
+            </DialogDescription>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <SettingsDialog />
+      <ToastContainer position="bottom-right" />
+    </>
   );
 }

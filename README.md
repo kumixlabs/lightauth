@@ -6,20 +6,27 @@ A lightweight, offline-first desktop 2FA authenticator built with Tauri 2, Rust,
 
 ## Features
 
-- **Offline-First & Private** — Zero telemetry, zero network requests (except optional updater checks). Secrets never leave your machine.
+- **Offline-First & Private** — No telemetry. Only the built-in updater uses the network to check for and download updates. LightAuth does not send your secrets to a server.
 - **Plain JSON Vault** — Unencrypted, accessible storage at `%APPDATA%/lightauth/vault.json` (or `~/.local/share/lightauth/vault.json` on Linux, `~/Library/Application Support/lightauth/vault.json` on macOS).
 - **Fast TOTP Generation** — RFC 6238 compliant using Rust's `totp-rs`. Supports SHA1, SHA256, SHA512, 6 or 8 digits, custom periods.
 - **Easy Import & Share** — Import via `otpauth://` URI, Google Authenticator migration QR/URI (`otpauth-migration://`), QR image file, clipboard paste (`Ctrl+V`), or drag-and-drop; export individual accounts via scannable QR code or `otpauth://` URI.
 - **Workspaces & Organization** — Organize 2FA accounts by context (e.g. _Personal_, _Work_, _Crypto_) with live account counters and workspace reassignment.
-- **Masked Secrets & Advanced TOTP** — Secrets stay masked behind a reveal toggle during editing/sharing, and manual entry supports custom `SHA1`/`SHA256`/`SHA512`, `6`/`8` digits, and custom periods.
-- **One-Click Copy & Visual Feedback** — Click anywhere on an account card to copy the code. Animated check icon and emerald feedback.
-- **Clipboard Auto-Clear** — Automatically clears 2FA codes from your clipboard after a configurable timer (15s, 30s, 60s, or disabled).
+- **Masked Secrets & Advanced TOTP** — The account list receives codes without Base32 secrets. When editing, select the eye icon to load the secret. You can change the algorithm, digits, and period without revealing it.
+- **One-Click Copy & Visual Feedback** — Click an account card to copy a valid code. If the code is unavailable, LightAuth shows an error and leaves your clipboard unchanged.
+- **Clipboard Auto-Clear** — Clear copied codes and sharing URIs after 15, 30 (default), or 60 seconds, or turn clearing off. Each copy cancels the previous timer. LightAuth leaves other clipboard text alone.
 - **Auto-Update** — silent background update check & download on launch with manual **Restart to update** confirmation, backed by GitHub Releases and cryptographic signatures.
 - **Multi-language & theme** — built-in English / Indonesia (`use-intl`) localization, pre-mount dark-mode sync (zero light flash), and root `ErrorBoundary`.
 - **Gestures & Drag Reorder** — Swipe right to copy, swipe left to edit or delete. Long press (500ms) to enter drag-and-drop reorder mode.
 - **Theme Support** — System, Light, and Dark modes. Window size and position are remembered across launches.
-- **Backup & Restore** — Full vault backup or per-workspace JSON export and import for seamless migrations.
+- **Backup & Restore** — Export the full vault or the active workspace from **Settings → Backup**. Both exports require a file other than the active `vault.json`. Imports merge accounts and skip duplicates.
 - **Settings reset** — confirmed "Reset to defaults" restoring settings and window geometry (accounts and workspaces are kept).
+- **Clear cache (Windows)** — In Settings, under Application & Updates, check the estimated cache size and confirm **Clear cache** to remove cached images and files. Cookies, sign-in data, and preferences are not cleared. The option appears only when the app can measure its WebView2 disk cache.
+
+## Protecting your vault
+
+The vault and JSON backups contain unencrypted secrets. Keep backups in a private location. Anyone with a backup, sharing QR code, or sharing URI can generate codes for the accounts it contains.
+
+LightAuth applies changes only after saving them. If it cannot open an existing vault, it leaves the file in place and blocks vault operations. Check file permissions and free disk space, then restart LightAuth. If the file is damaged, close the app and keep a copy before restoring a **full vault** backup as `vault.json`. A workspace export is for import only.
 
 ## Tech Stack
 
@@ -38,7 +45,7 @@ A lightweight, offline-first desktop 2FA authenticator built with Tauri 2, Rust,
 | `Ctrl + I`              | Import `otpauth://` URI                   |
 | `Ctrl + V`              | Import QR code image from clipboard       |
 | `Ctrl + F` / `Ctrl + K` | Focus account search bar                  |
-| `Ctrl + ,`              | Open Settings modal                       |
+| `Ctrl + ,`              | Open Settings dialog                      |
 | `Ctrl + 1` .. `9`       | Switch between workspaces                 |
 | `Enter` / `Space`       | Copy focused account code                 |
 | `Esc`                   | Exit reorder mode, clear search, or close |

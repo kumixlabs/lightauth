@@ -10,21 +10,14 @@ export interface Workspace {
   account_count?: number;
 }
 
-export interface Account {
+export interface AccountWithCode {
   id: string;
   workspace_id: string;
   issuer: string;
   account: string;
-  secret: string;
   algorithm: "SHA1" | "SHA256" | "SHA512";
   digits: 6 | 8;
   period: number;
-  sort_order: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface AccountWithCode extends Account {
   code: string;
   seconds_remaining: number;
 }

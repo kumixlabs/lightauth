@@ -2,6 +2,26 @@
 
 All notable changes to LightAuth will be documented in this file.
 
+## [0.2.6] - 2026-12-28
+
+### Added
+
+- Windows Settings now shows the estimated WebView2 disk cache size and offers **Clear cache** below the update button. Clearing requires confirmation and preserves cookies, local storage, and sign-in data.
+
+### Changed
+
+- Account lists and edit responses no longer include Base32 secrets. The edit form requests the secret only when you choose to show it.
+- Raised the minimum Bun version to 1.5.0. CI and release builds use the version in `package.json`.
+- Updated frontend dependencies, including `@kumix/ui` 0.11.0 and Geist 6.0.1, and refreshed Rust dependencies.
+
+### Fixed
+
+- Vault and workspace exports can no longer overwrite the active vault.
+- Invalid codes no longer copy placeholder text. Copying with auto-clear disabled cancels the previous clipboard timer.
+- LightAuth leaves unreadable or invalid vaults in place and blocks vault operations until you restart. Only a missing vault triggers first-run setup.
+- Failed saves no longer change accounts or workspaces in memory. On Unix, temporary files are private from creation.
+- Updater tests now exercise the packaged app behavior under Bun 1.5.0.
+
 ## [0.2.5] - 2026-12-13
 
 ### Fixed

@@ -59,6 +59,10 @@ export function AccountList() {
 
   const handleCopy = useCallback(
     async (id: string, code: string) => {
+      if (!/^d{6,8}$/.test(code)) {
+        toastError({ message: t("codeUnavailable") });
+        return;
+      }
       try {
         await copyText(code);
       } catch (err) {

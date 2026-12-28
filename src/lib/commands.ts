@@ -2,7 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { isTauri } from "@/lib/tauri";
 import type {
-  Account,
   AccountInput,
   AccountPatch,
   AccountShare,
@@ -56,13 +55,17 @@ export const accountList = (workspaceId: string) => {
   if (!isTauri()) return Promise.resolve([] as AccountWithCode[]);
   return invoke<AccountWithCode[]>("account_list", { workspaceId });
 };
+export const accountSecret = (id: string) => {
+  requireTauri();
+  return invoke<string>("account_secret", { id });
+};
 export const accountCreate = (workspaceId: string, input: AccountInput) => {
   requireTauri();
-  return invoke<Account>("account_create", { workspaceId, input });
+  return invoke<void>("account_create", { workspaceId, input });
 };
 export const accountUpdate = (id: string, patch: AccountPatch) => {
   requireTauri();
-  return invoke<Account>("account_update", { id, patch });
+  return invoke<void>("account_update", { id, patch });
 };
 export const accountDelete = (id: string) => {
   requireTauri();
@@ -70,7 +73,7 @@ export const accountDelete = (id: string) => {
 };
 export const accountReorder = (ids: string[]) => {
   requireTauri();
-  return invoke<Account[]>("account_reorder", { ids });
+  return invoke<void>("account_reorder", { ids });
 };
 export const accountImportUri = (workspaceId: string, uri: string) => {
   requireTauri();
@@ -90,5 +93,5 @@ export const accountExportShare = (id: string) => {
 };
 export const accountMove = (id: string, workspaceId: string) => {
   requireTauri();
-  return invoke<Account>("account_move", { id, workspaceId });
+  return invoke<void>("account_move", { id, workspaceId });
 };

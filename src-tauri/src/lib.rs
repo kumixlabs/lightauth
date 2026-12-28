@@ -1,3 +1,4 @@
+mod cache;
 pub mod commands;
 pub mod import;
 mod snap_layout;
@@ -10,8 +11,7 @@ use tauri::Manager;
 
 use state::AppState;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
-use vault::storage::load_vault;
+use vault::storage::vault_path;
 
 use commands::account_commands::*;
 use commands::vault_commands::*;
@@ -56,8 +56,6 @@ fn supports_in_app_updates() -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let vault = load_vault();
-
     tauri::Builder::default()
         // Single instance: a second launch focuses the running window
         // instead of spawning a duplicate.
@@ -70,12 +68,10 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(AppState {
-            vault: Mutex::new(vault),
-        })
         .manage(snap_layout::SnapLayoutState::default())
         .manage(window_state::WindowStateManager::default())
         .setup(|app| {
+            app.manage(AppState::open(vault_path()));
             if let Some(window) = app.get_webview_window("main") {
                 window_state::restore_window_state(&window);
 
@@ -116,6 +112,7 @@ pub fn run() {
             workspace_import,
             // Accounts
             account_list,
+            account_secret,
             account_create,
             account_update,
             account_delete,
@@ -128,6 +125,8 @@ pub fn run() {
             // Window
             supports_in_app_updates,
             snap_layout::set_maximize_button_rect,
+            cache::cache_size,
+            cache::clear_cache,
             window_state::reset_window_state,
         ])
         .build(tauri::generate_context!())

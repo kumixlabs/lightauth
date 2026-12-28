@@ -19,6 +19,7 @@ import {
 } from "@kumix/ui/ui/dialog";
 import { Input } from "@kumix/ui/ui/input";
 import { Label } from "@kumix/ui/ui/label";
+import { accountSecret } from "@/lib/commands";
 import { sanitizeSecret } from "@/lib/format";
 import { useStore } from "@/stores/app-store";
 import type { AccountWithCode } from "@/types";
@@ -52,11 +53,12 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
   const isEditing = !!account;
 
   useEffect(() => {
+    setSecret("");
+    setShowSecret(false);
     if (open) {
       if (account) {
         setIssuer(account.issuer);
         setAccountName(account.account);
-        setSecret(account.secret);
         setWorkspaceId(account.workspace_id);
         setAlgorithm(account.algorithm);
         setDigits(String(account.digits) === "8" ? "8" : "6");
@@ -64,22 +66,38 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
       } else {
         setIssuer("");
         setAccountName("");
-        setSecret("");
         setWorkspaceId(activeWorkspaceId ?? "");
         setAlgorithm("SHA1");
         setDigits("6");
         setPeriod("30");
       }
-      setShowSecret(false);
       setShowAdvanced(false);
       setError("");
     }
   }, [open, account, activeWorkspaceId]);
 
+  useEffect(() => {
+    if (!open || !account || !showSecret) return;
+    let active = true;
+    void accountSecret(account.id).then(
+      (value) => {
+        if (active) setSecret(value);
+      },
+      () => {
+        if (!active) return;
+        setShowSecret(false);
+        setError(t("secretLoadFailed"));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [open, account, showSecret, t]);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const cleanSecret = sanitizeSecret(secret);
-    if (!issuer.trim() || !cleanSecret) {
+    if (!issuer.trim() || (!isEditing && !cleanSecret)) {
       setError(t("issuerSecretRequired"));
       return;
     }
@@ -97,7 +115,6 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
         await updateAccount(account.id, {
           issuer: issuer.trim(),
           account: accountName.trim(),
-          secret: cleanSecret,
           algorithm,
           digits: digits === "8" ? 8 : 6,
           period: parsedPeriod,
@@ -158,7 +175,7 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
                 <Input
                   id="secret"
                   type={showSecret ? "text" : "password"}
-                  placeholder={t("secretPlaceholder")}
+                  placeholder={isEditing ? "••••••••" : t("secretPlaceholder")}
                   value={secret}
                   onChange={(e) => setSecret(sanitizeSecret(e.target.value))}
                   className="pr-9 font-mono text-sm"
@@ -171,7 +188,13 @@ export function AccountForm({ open, onOpenChange, account }: AccountFormProps) {
                   className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 -translate-y-1/2"
                   aria-label={showSecret ? t("hideSecret") : t("showSecret")}
                   title={showSecret ? t("hideSecret") : t("showSecret")}
-                  onClick={() => setShowSecret((v) => !v)}
+                  onClick={() => {
+                    if (isEditing) {
+                      setSecret("");
+                      setError("");
+                    }
+                    setShowSecret(!showSecret);
+                  }}
                 >
                   {showSecret ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                 </Button>
