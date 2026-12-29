@@ -1,6 +1,20 @@
 import { describe, expect, it } from "bun:test";
 
-import { formatBytes, formatCode, issuerInitial, sanitizeSecret } from "./format";
+import { formatBytes, formatCode, issuerInitial, isValidCode, sanitizeSecret } from "./format";
+
+describe("isValidCode", () => {
+  it("accepts 6–8 digits including leading zeros", () => {
+    for (const code of ["012345", "1234567", "00001234"]) {
+      expect(isValidCode(code)).toBe(true);
+    }
+  });
+
+  it("rejects placeholders, non-digits and invalid lengths", () => {
+    for (const code of ["", "------", "dddddd", "12345a", "123 456", "12345", "123456789"]) {
+      expect(isValidCode(code)).toBe(false);
+    }
+  });
+});
 
 describe("formatCode", () => {
   it("formats 6-digit code with middle space", () => {

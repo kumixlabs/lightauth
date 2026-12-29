@@ -12,7 +12,7 @@ A lightweight, offline-first desktop 2FA authenticator built with Tauri 2, Rust,
 - **Easy Import & Share** — Import via `otpauth://` URI, Google Authenticator migration QR/URI (`otpauth-migration://`), QR image file, clipboard paste (`Ctrl+V`), or drag-and-drop; export individual accounts via scannable QR code or `otpauth://` URI.
 - **Workspaces & Organization** — Organize 2FA accounts by context (e.g. _Personal_, _Work_, _Crypto_) with live account counters and workspace reassignment.
 - **Masked Secrets & Advanced TOTP** — The account list receives codes without Base32 secrets. When editing, select the eye icon to load the secret. You can change the algorithm, digits, and period without revealing it.
-- **One-Click Copy & Visual Feedback** — Click an account card to copy a valid code. If the code is unavailable, LightAuth shows an error and leaves your clipboard unchanged.
+- **One-Click Copy & Visual Feedback** — Click an account card to copy the full code, including any leading zeros. If the code is unavailable, LightAuth shows an error and leaves your clipboard unchanged.
 - **Clipboard Auto-Clear** — Clear copied codes and sharing URIs after 15, 30 (default), or 60 seconds, or turn clearing off. Each copy cancels the previous timer. LightAuth leaves other clipboard text alone.
 - **Auto-Update** — silent background update check & download on launch with manual **Restart to update** confirmation, backed by GitHub Releases and cryptographic signatures.
 - **Multi-language & theme** — built-in English / Indonesia (`use-intl`) localization, pre-mount dark-mode sync (zero light flash), and root `ErrorBoundary`.

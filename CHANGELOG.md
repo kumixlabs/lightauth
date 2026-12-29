@@ -2,6 +2,16 @@
 
 All notable changes to LightAuth will be documented in this file.
 
+## [0.2.7] - 2026-12-30
+
+### Fixed
+
+- Fixed a validation error that blocked copying valid OTP codes and showed “No valid code to copy. Check the account settings.”
+
+### Changed
+
+- Updated `@kumix/ui` from 0.11.0 to 0.12.0 and refreshed frontend and Rust dependencies.
+
 ## [0.2.6] - 2026-12-28
 
 ### Added

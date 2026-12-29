@@ -2,7 +2,7 @@
 
 **Product:** LightAuth\
 **Tagline:** A lightweight desktop authenticator for secure two-factor authentication.\
-**Status:** Released (`v0.2.6`)\
+**Status:** Released (`v0.2.7`)\
 **Platforms:** Windows, macOS, Linux\
 **Primary Audience:** Developers, power users, and anyone who needs
 TOTP authenticator codes on their desktop without reaching for a phone.
@@ -517,7 +517,8 @@ src-tauri/src/
 - **`v0.2.1` – `v0.2.3`**: Custom `TitleBar` + Windows 11 Snap Layouts, `ShareAccountDialog`, `AboutDialog`, clipboard paste / drag-and-drop QR import, signed background auto-updater, window focus/state hardening, and strict Base32/vault validation.
 - **`v0.2.4`**: Renamed the settings dialog to `SettingsDialog` and standardized dialog layouts.
 - **`v0.2.5`**: Added advanced TOTP editing, preserved empty workspaces on import, and improved atomic writes and update checks.
-- **`v0.2.6` (unreleased)**: Added Windows disk cache controls, protected the active vault from exports, blocked unsafe saves, removed secrets from polling, and fixed clipboard handling. See [CHANGELOG.md](./CHANGELOG.md) for details.
+- **`v0.2.6`**: Added Windows disk cache controls, protected the active vault from exports, blocked unsafe saves, removed secrets from polling, and fixed clipboard handling.
+- **`v0.2.7`**: Restored copying valid OTP codes, including those with leading zeros. See [CHANGELOG.md](./CHANGELOG.md) for details.
 
 ---
 

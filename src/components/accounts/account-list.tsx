@@ -29,7 +29,7 @@ import {
 } from "@kumix/ui/ui/dropdown-menu";
 import { CountdownRing } from "@/components/shared/countdown-ring";
 import { copyText } from "@/lib/clipboard";
-import { formatCode, issuerInitial } from "@/lib/format";
+import { formatCode, issuerInitial, isValidCode } from "@/lib/format";
 import { hasBlockingModal } from "@/lib/modal";
 import { useStore } from "@/stores/app-store";
 import type { AccountWithCode } from "@/types";
@@ -59,7 +59,7 @@ export function AccountList() {
 
   const handleCopy = useCallback(
     async (id: string, code: string) => {
-      if (!/^d{6,8}$/.test(code)) {
+      if (!isValidCode(code)) {
         toastError({ message: t("codeUnavailable") });
         return;
       }
