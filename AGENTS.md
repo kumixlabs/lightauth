@@ -50,7 +50,7 @@ Use Bun 1.5.0, pinned in `package.json` under `packageManager`.
 - **QR Image Decoding & Export**:
   - Sequential fallback chain in `src-tauri/src/import/qr.rs`: (1) raw grayscale -> (2) 2× nearest-neighbor upscale -> (3) 3× Lanczos upscale (all `rqrr`) -> (4) `quircs` on raw + 2× (per-grid perspective correction), supporting both file paths (`account_import_qr`), drag-and-drop, and clipboard image paste (`account_import_qr_bytes`).
   - Handles low-quality and perspective-distorted phone photos and screenshots.
-  - Individual account sharing (`account_export_share`) uses `totp-rs` `get_url()` and the zero-dependency QR encoder in `src-tauri/src/totp/qr.rs` (verified by `rqrr` + `quircs` round-trip unit tests).
+  - Individual account sharing (`account_export_share`) uses `totp-rs` `to_url()` via `build_otpauth_uri` (preserves empty account names and names containing colons) and the zero-dependency QR encoder in `src-tauri/src/totp/qr.rs` (verified by `rqrr` + `quircs` round-trip unit tests).
 - **Backup & Restore**:
   - `SettingsDialog` → Backup offers full vault and per-workspace JSON export/import. Full vault imports preserve empty workspaces.
   - Duplicate detection rule: skips import if account in target workspace has matching issuer, account name (case-insensitive, trimmed), and Base32 secret (whitespace-stripped, uppercase, padding-normalized).

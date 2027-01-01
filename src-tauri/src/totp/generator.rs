@@ -2,7 +2,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::vault::types::Account;
 use data_encoding::{BASE32, BASE32_NOPAD};
-use totp_rs::{Algorithm, TOTP};
+use totp_rs::{Algorithm, Builder, Totp};
 
 /// Strip all whitespace + uppercase. Every secret entering the vault must go through this.
 pub fn sanitize_secret(secret: &str) -> String {
@@ -16,7 +16,7 @@ fn build_totp(
     period: u32,
     issuer: Option<String>,
     account: String,
-) -> Result<TOTP, String> {
+) -> Result<Totp, String> {
     if period == 0 {
         return Err("Period must be greater than 0".into());
     }
@@ -47,31 +47,39 @@ fn build_totp(
         other => return Err(format!("Unsupported algorithm: {other}")),
     };
 
-    // new_unchecked: totp-rs enforces RFC 6238's 128-bit minimum secret,
-    // but many services (e.g. GitHub) issue 80-bit seeds. An authenticator
-    // must accept whatever the service issued — HMAC handles any key length.
-    Ok(TOTP::new_unchecked(
-        algo,
-        digits as usize,
-        1,
-        period as u64,
-        secret_bytes,
-        issuer,
-        account,
-    ))
+    // Some services issue 80-bit seeds, below the builder's 128-bit minimum.
+    Ok(Builder::new()
+        .with_algorithm(algo)
+        .with_digits(digits)
+        .with_step_duration(u64::from(period))
+        .with_secret(secret_bytes)
+        .with_issuer(issuer)
+        .with_account_name(account)
+        .build_noncompliant())
 }
 
 pub fn build_otpauth_uri(account: &Account) -> Result<String, String> {
     let issuer = (!account.issuer.trim().is_empty()).then(|| account.issuer.clone());
+    // totp-rs 6 rejects empty names and colons. Preserve those legacy labels on export.
+    let legacy_label = account.account.is_empty() || account.account.contains(':');
     let totp = build_totp(
         &account.secret,
         &account.algorithm,
         account.digits,
         account.period,
         issuer,
-        account.account.clone(),
+        if legacy_label {
+            "_".into()
+        } else {
+            account.account.clone()
+        },
     )?;
-    Ok(totp.get_url())
+    let uri = totp.to_url().map_err(|e| e.to_string())?;
+    if legacy_label {
+        let label = urlencoding::encode(&account.account);
+        return Ok(uri.replacen("_?", &format!("{label}?"), 1));
+    }
+    Ok(uri)
 }
 
 pub fn generate_code(
@@ -87,7 +95,7 @@ pub fn generate_code(
         .map_err(|e| format!("System time error: {e}"))?
         .as_secs();
 
-    let code = totp.generate(now);
+    let code = totp.generate(now).to_string();
     let seconds_remaining = period - (now % period as u64) as u32;
 
     Ok((code, seconds_remaining))
@@ -109,6 +117,19 @@ mod tests {
     }
 
     #[test]
+    fn rfc6238_vectors_at_59_seconds() {
+        for (algorithm, length, expected) in [
+            ("SHA1", 20, "94287082"),
+            ("SHA256", 32, "46119246"),
+            ("SHA512", 64, "90693936"),
+        ] {
+            let secret = BASE32_NOPAD.encode(&b"1234567890".repeat(7)[..length]);
+            let totp = build_totp(&secret, algorithm, 8, 30, None, String::new()).unwrap();
+            assert_eq!(totp.generate(59).to_string(), expected);
+        }
+    }
+
+    #[test]
     fn test_secret_whitespace_sanitization() {
         // Spaces within secret must not fail
         let dirty = "GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ";
@@ -124,7 +145,6 @@ mod tests {
 
     #[test]
     fn test_short_secret_80bit() {
-        // GitHub-style 10-byte (80-bit) seed — rejected by TOTP::new, must work here
         let res = generate_code("MFRGGZDFMZTWQ2LK", "SHA1", 6, 30);
         assert!(res.is_ok(), "80-bit secret must generate a code");
     }
@@ -163,7 +183,7 @@ mod tests {
 
     #[test]
     fn test_build_otpauth_uri_encodes_fields() {
-        let account = Account {
+        let mut account = Account {
             id: "1".into(),
             workspace_id: "w1".into(),
             issuer: "GitHub".into(),
@@ -171,7 +191,7 @@ mod tests {
             secret: "JBSWY3DPEHPK3PXP".into(),
             algorithm: "SHA256".into(),
             digits: 8,
-            period: 30,
+            period: 60,
             sort_order: 0,
             created_at: String::new(),
             updated_at: String::new(),
@@ -180,5 +200,16 @@ mod tests {
         assert!(uri.starts_with("otpauth://totp/"));
         assert!(uri.contains("algorithm=SHA256"));
         assert!(uri.contains("digits=8"));
+        for name in ["", "dev:team?x=1&y=2", "a+b@example.com"] {
+            account.account = name.into();
+            let uri = build_otpauth_uri(&account).unwrap();
+            let parsed = crate::import::uri::parse_otpauth_uri(&uri).unwrap();
+            assert_eq!(parsed.account, name);
+            assert_eq!(parsed.issuer, account.issuer);
+            assert_eq!(parsed.secret, account.secret);
+            assert_eq!(parsed.algorithm, account.algorithm);
+            assert_eq!(parsed.digits, account.digits);
+            assert_eq!(parsed.period, account.period);
+        }
     }
 }
